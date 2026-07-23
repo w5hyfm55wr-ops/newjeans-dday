@@ -8,6 +8,7 @@
 <meta property="og:description" content="2029년 7월 31일까지 / Counting down to July 31, 2029">
 <style>
   :root {
+    --zoom: 1.5;               /* 영상 줌: 위아래 자막/UI 크롭용 */
     --denim: #2b5aa7;
     --sky: #bcd7f7;
     --paper: #f4f8ff;
@@ -38,7 +39,7 @@
   }
   #bgWrap iframe {
     position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%, -50%) scale(1.35);
+    transform: translate(-50%, -50%) scale(var(--zoom));
     width: 100vw;
     height: 100vh;
     border: 0;
@@ -119,6 +120,10 @@
     border: none; background: var(--denim); color: #fff;
     width: 28px; height: 28px; border-radius: 50%;
     cursor: pointer; font-size: 13px; line-height: 1;
+  }
+
+  @media (orientation: portrait) {
+    :root { --zoom: 1.8; }     /* 세로 화면은 더 세게 크롭 */
   }
 
   @media (max-width: 480px) {
