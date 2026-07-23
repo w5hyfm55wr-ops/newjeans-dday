@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>뉴진스 전속계약 만료 D-day 🐰</title>
-<meta property="og:title" content="뉴진스 전속계약 만료 카운트다운 🐰">
-<meta property="og:description" content="2029년 7월 31일까지, 지금 몇 일 남았을까?">
+<meta property="og:title" content="뉴진스 전속계약 만료 카운트다운 🐰 NewJeans Contract Countdown">
+<meta property="og:description" content="2029년 7월 31일까지 / Counting down to July 31, 2029">
 <style>
   :root {
     --denim: #2b5aa7;
@@ -24,61 +24,40 @@
     color: var(--ink);
     padding: 24px;
   }
-  .card {
-    text-align: center;
-    max-width: 560px;
-    width: 100%;
+  .card { text-align: center; max-width: 560px; width: 100%; position: relative; }
+  .lang {
+    position: absolute; top: -8px; right: 0;
+    border: 1.5px solid var(--sky); background: #fff; color: var(--denim);
+    font-size: 13px; font-weight: 700; padding: 6px 14px;
+    border-radius: 999px; cursor: pointer;
   }
   .bunny { font-size: 56px; }
   h1 { font-size: 20px; font-weight: 600; margin-top: 12px; color: var(--denim); }
   .dday {
     font-size: clamp(64px, 18vw, 120px);
-    font-weight: 800;
-    letter-spacing: -2px;
-    color: var(--denim);
-    margin: 8px 0 4px;
+    font-weight: 800; letter-spacing: -2px;
+    color: var(--denim); margin: 8px 0 4px;
   }
   .sub { font-size: 15px; color: #5a6c8c; }
-  .clock {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    margin: 28px 0;
-  }
+  .clock { display: flex; justify-content: center; gap: 10px; margin: 28px 0; }
   .unit {
-    background: #ffffff;
-    border: 1.5px solid var(--sky);
-    border-radius: 14px;
-    padding: 12px 0;
-    width: 76px;
+    background: #fff; border: 1.5px solid var(--sky); border-radius: 14px;
+    padding: 12px 0; width: 76px;
     box-shadow: 0 4px 14px rgba(43, 90, 167, 0.10);
   }
   .unit b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
   .unit span { font-size: 12px; color: #7c8db0; }
-  .bar-wrap { margin: 8px 0 6px; }
-  .bar {
-    height: 12px;
-    background: #e3edfb;
-    border-radius: 999px;
-    overflow: hidden;
-  }
+  .bar { height: 12px; background: #e3edfb; border-radius: 999px; overflow: hidden; }
   .bar > div {
     height: 100%;
     background: linear-gradient(90deg, #7fb0ee, var(--denim));
-    border-radius: 999px;
-    transition: width 0.6s ease;
+    border-radius: 999px; transition: width 0.6s ease;
   }
   .bar-label { font-size: 12px; color: #7c8db0; margin-top: 6px; }
   .copy {
-    margin-top: 26px;
-    border: none;
-    background: var(--denim);
-    color: #fff;
-    font-size: 15px;
-    font-weight: 600;
-    padding: 12px 22px;
-    border-radius: 999px;
-    cursor: pointer;
+    margin-top: 26px; border: none; background: var(--denim); color: #fff;
+    font-size: 15px; font-weight: 600; padding: 12px 22px;
+    border-radius: 999px; cursor: pointer;
   }
   .copy:active { transform: scale(0.97); }
   footer { margin-top: 18px; font-size: 11px; color: #9aa9c4; }
@@ -86,51 +65,101 @@
 </head>
 <body>
 <div class="card">
+  <button class="lang" id="langBtn">EN</button>
   <div class="bunny">🐰</div>
-  <h1>뉴진스 × 어도어 전속계약 만료까지</h1>
+  <h1 id="title"></h1>
   <div class="dday" id="dday">D-…</div>
-  <div class="sub">2029년 7월 31일 (한국시간 기준)</div>
+  <div class="sub" id="sub"></div>
 
   <div class="clock">
-    <div class="unit"><b id="d">0</b><span>일</span></div>
-    <div class="unit"><b id="h">0</b><span>시간</span></div>
-    <div class="unit"><b id="m">0</b><span>분</span></div>
-    <div class="unit"><b id="s">0</b><span>초</span></div>
+    <div class="unit"><b id="d">0</b><span id="uD"></span></div>
+    <div class="unit"><b id="h">0</b><span id="uH"></span></div>
+    <div class="unit"><b id="m">0</b><span id="uM"></span></div>
+    <div class="unit"><b id="s">0</b><span id="uS"></span></div>
   </div>
 
-  <div class="bar-wrap">
-    <div class="bar"><div id="bar" style="width:0%"></div></div>
-    <div class="bar-label" id="barLabel">계약기간(데뷔 2022.07.22 ~ 2029.07.31) 진행률</div>
-  </div>
+  <div class="bar"><div id="bar" style="width:0%"></div></div>
+  <div class="bar-label" id="barLabel"></div>
 
-  <button class="copy" id="copyBtn">오늘의 D-day 트윗 문구 복사 📋</button>
+  <button class="copy" id="copyBtn"></button>
 
-  <footer>2025.10. 법원 판결 기준 계약 만료일 · 매초 자동 갱신</footer>
+  <footer id="foot"></footer>
 </div>
 
 <script>
-  // 모든 계산은 KST(UTC+9) 고정 기준
+  // 모든 계산은 KST(UTC+9) 고정 기준 / All math pinned to KST (UTC+9)
   var EXPIRY = Date.UTC(2029, 6, 30, 15, 0, 0);  // 2029-07-31 00:00 KST
-  var START  = Date.UTC(2022, 6, 21, 15, 0, 0);  // 2022-07-22 00:00 KST (데뷔일)
+  var START  = Date.UTC(2022, 6, 21, 15, 0, 0);  // 2022-07-22 00:00 KST (debut)
+
+  var STR = {
+    ko: {
+      docTitle: "뉴진스 전속계약 만료 D-day 🐰",
+      title: "뉴진스 × 어도어 전속계약 만료까지",
+      sub: "2029년 7월 31일 (한국시간 기준)",
+      units: ["일", "시간", "분", "초"],
+      bar: function (p) { return "계약기간(2022.07.22 ~ 2029.07.31) 진행률 " + p + "%"; },
+      copy: "오늘의 D-day 트윗 문구 복사 📋",
+      copied: "복사 완료! X에 붙여넣기 하세요 ✅",
+      dday0: "D-DAY 🎉", over: "만료 🎉",
+      foot: "2025.10. 법원 판결 기준 계약 만료일 · 매초 자동 갱신",
+      tweet: function (n) {
+        return "뉴진스 × 어도어 전속계약 만료까지 D-" + n.toLocaleString() +
+          " 🐰\n(2029년 7월 31일까지 " + n.toLocaleString() + "일 남았습니다)\n\n#뉴진스 #NewJeans";
+      },
+      btn: "EN"
+    },
+    en: {
+      docTitle: "NewJeans Contract Countdown 🐰",
+      title: "Until the NewJeans × ADOR contract expires",
+      sub: "July 31, 2029 (KST)",
+      units: ["days", "hrs", "min", "sec"],
+      bar: function (p) { return "Contract term (Jul 22, 2022 – Jul 31, 2029): " + p + "% elapsed"; },
+      copy: "Copy today's D-day tweet 📋",
+      copied: "Copied! Paste it on X ✅",
+      dday0: "D-DAY 🎉", over: "Expired 🎉",
+      foot: "Expiry date per Oct 2025 court ruling · updates every second",
+      tweet: function (n) {
+        return "D-" + n.toLocaleString() + " until the NewJeans × ADOR exclusive contract expires 🐰\n(" +
+          n.toLocaleString() + " days left until July 31, 2029)\n\n#NewJeans #뉴진스";
+      },
+      btn: "한국어"
+    }
+  };
+
+  var lang = localStorage.getItem("njz-lang") ||
+    ((navigator.language || "").toLowerCase().indexOf("ko") === 0 ? "ko" : "en");
 
   function pad(n) { return String(n).padStart(2, "0"); }
 
   function kstDaysLeft() {
-    // KST 자정 기준 날짜 차이 (D-day 표기용)
     var now = new Date(Date.now() + 9 * 3600 * 1000);
     var today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    var expiryDay = Date.UTC(2029, 6, 31);
-    return Math.round((expiryDay - today) / 86400000);
+    return Math.round((Date.UTC(2029, 6, 31) - today) / 86400000);
+  }
+
+  function applyLang() {
+    var t = STR[lang];
+    document.documentElement.lang = lang;
+    document.title = t.docTitle;
+    document.getElementById("title").textContent = t.title;
+    document.getElementById("sub").textContent = t.sub;
+    ["uD", "uH", "uM", "uS"].forEach(function (id, i) {
+      document.getElementById(id).textContent = t.units[i];
+    });
+    document.getElementById("copyBtn").textContent = t.copy;
+    document.getElementById("foot").textContent = t.foot;
+    document.getElementById("langBtn").textContent = t.btn;
+    tick();
   }
 
   function tick() {
+    var t = STR[lang];
     var now = Date.now();
     var diff = EXPIRY - now;
     var days = kstDaysLeft();
 
     document.getElementById("dday").textContent =
-      days > 0 ? "D-" + days.toLocaleString() :
-      days === 0 ? "D-DAY 🎉" : "만료 🎉";
+      days > 0 ? "D-" + days.toLocaleString() : days === 0 ? t.dday0 : t.over;
 
     if (diff < 0) diff = 0;
     document.getElementById("d").textContent = Math.floor(diff / 86400000).toLocaleString();
@@ -140,22 +169,25 @@
 
     var pct = Math.min(100, Math.max(0, (now - START) / (EXPIRY - START) * 100));
     document.getElementById("bar").style.width = pct.toFixed(3) + "%";
-    document.getElementById("barLabel").textContent =
-      "계약기간(2022.07.22 ~ 2029.07.31) 진행률 " + pct.toFixed(1) + "%";
+    document.getElementById("barLabel").textContent = t.bar(pct.toFixed(1));
   }
 
+  document.getElementById("langBtn").addEventListener("click", function () {
+    lang = lang === "ko" ? "en" : "ko";
+    localStorage.setItem("njz-lang", lang);
+    applyLang();
+  });
+
   document.getElementById("copyBtn").addEventListener("click", function () {
-    var days = kstDaysLeft();
-    var text = "뉴진스 × 어도어 전속계약 만료까지 D-" + days.toLocaleString() +
-      " 🐰\n(2029년 7월 31일까지 " + days.toLocaleString() + "일 남았습니다)\n\n#뉴진스 #NewJeans";
-    navigator.clipboard.writeText(text).then(function () {
+    var t = STR[lang];
+    navigator.clipboard.writeText(t.tweet(kstDaysLeft())).then(function () {
       var btn = document.getElementById("copyBtn");
-      btn.textContent = "복사 완료! X에 붙여넣기 하세요 ✅";
-      setTimeout(function () { btn.textContent = "오늘의 D-day 트윗 문구 복사 📋"; }, 2000);
+      btn.textContent = t.copied;
+      setTimeout(function () { btn.textContent = t.copy; }, 2000);
     });
   });
 
-  tick();
+  applyLang();
   setInterval(tick, 1000);
 </script>
 </body>
