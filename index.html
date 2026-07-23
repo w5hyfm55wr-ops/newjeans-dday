@@ -33,11 +33,14 @@
     z-index: -2; overflow: hidden;
     pointer-events: none;
   }
+  #bgWrap {
+    height: 100lvh;
+  }
   #bgWrap iframe {
     position: absolute; top: 50%; left: 50%;
     transform: translate(-50%, -50%) scale(1.35);
-    width: max(100vw, 177.78vh);
-    height: max(100vh, 56.25vw);
+    width: 100vw;
+    height: 100vh;
     border: 0;
   }
 
@@ -172,6 +175,19 @@
   var mv = MVS[Math.floor(Math.random() * MVS.length)];
   document.getElementById("npTitle").textContent = "NewJeans — " + mv.name;
 
+  function sizeBg() {
+    var f = document.querySelector("#bgWrap iframe");
+    if (!f) return;
+    var w = window.innerWidth;
+    var h = Math.max(window.innerHeight, document.documentElement.clientHeight) + 80;
+    var vw = Math.max(w, h * 16 / 9);
+    var vh = Math.max(h, w * 9 / 16);
+    f.style.width = vw + "px";
+    f.style.height = vh + "px";
+  }
+  window.addEventListener("resize", sizeBg);
+  window.addEventListener("orientationchange", function () { setTimeout(sizeBg, 300); });
+
   var ytPlayer = null;
   var tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
@@ -184,7 +200,7 @@
         modestbranding: 1, rel: 0, playsinline: 1, disablekb: 1, iv_load_policy: 3
       },
       events: {
-        onReady: function (e) { e.target.mute(); e.target.playVideo(); },
+        onReady: function (e) { e.target.mute(); e.target.playVideo(); sizeBg(); },
         onStateChange: function (e) {
           if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) e.target.playVideo();
         }
