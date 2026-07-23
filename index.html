@@ -91,6 +91,8 @@
   var EXPIRY = Date.UTC(2029, 6, 30, 15, 0, 0);  // 2029-07-31 00:00 KST
   var START  = Date.UTC(2022, 6, 21, 15, 0, 0);  // 2022-07-22 00:00 KST (debut)
 
+  var PAGE_URL = location.origin + location.pathname;
+
   var STR = {
     ko: {
       docTitle: "뉴진스 전속계약 만료 D-day 🐰",
@@ -104,7 +106,7 @@
       foot: "2025.10. 법원 판결 기준 계약 만료일 · 매초 자동 갱신",
       tweet: function (n) {
         return "뉴진스 × 어도어 전속계약 만료까지 D-" + n.toLocaleString() +
-          " 🐰\n(2029년 7월 31일까지 " + n.toLocaleString() + "일 남았습니다)\n\n#뉴진스 #NewJeans";
+          " 🐰\n(2029년 7월 31일까지 " + n.toLocaleString() + "일 남았습니다)\n\n" + PAGE_URL + "\n#뉴진스 #NewJeans";
       },
       btn: "EN"
     },
@@ -120,7 +122,7 @@
       foot: "Expiry date per Oct 2025 court ruling · updates every second",
       tweet: function (n) {
         return "D-" + n.toLocaleString() + " until the NewJeans × ADOR exclusive contract expires 🐰\n(" +
-          n.toLocaleString() + " days left until July 31, 2029)\n\n#NewJeans #뉴진스";
+          n.toLocaleString() + " days left until July 31, 2029)\n\n" + PAGE_URL + "\n#NewJeans #뉴진스";
       },
       btn: "한국어"
     }
