@@ -23,7 +23,7 @@
     align-items: center;
     justify-content: center;
     font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    background: linear-gradient(160deg, var(--sky) 0%, var(--paper) 55%, #ffffff 100%);
+    background: linear-gradient(160deg, #a8c8ef 0%, #c3d8f3 55%, #b4cdf0 100%);
     color: var(--ink);
     padding: 24px;
     overflow: hidden;
@@ -31,7 +31,7 @@
 
   /* ── 유튜브 배경 ── */
   #bgWrap {
-    position: fixed; inset: -10vh 0;
+    position: fixed; inset: -300px 0;
     z-index: -2; overflow: hidden;
     pointer-events: none;
   }
@@ -45,7 +45,7 @@
 
   /* ── 도트 + 틴트 오버레이 ── */
   #overlay {
-    position: fixed; inset: -25vh -10vw; z-index: -1;
+    position: fixed; inset: -300px; z-index: -1;
     background-color: rgba(238, 245, 255, 0.42);            /* 솔리드 틴트 */
     background-image:
       radial-gradient(ellipse at center, transparent 40%, rgba(20, 34, 60, 0.38) 100%),  /* 비네트 */
