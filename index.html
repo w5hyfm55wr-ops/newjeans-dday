@@ -32,7 +32,9 @@
 
   /* ── 유튜브 배경 ── */
   #bgWrap {
-    position: fixed; inset: -300px 0;
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100vw; height: 300vh;
     z-index: -2; overflow: hidden;
     pointer-events: none;
   }
@@ -46,12 +48,13 @@
 
   /* ── 도트 + 틴트 오버레이 ── */
   #overlay {
-    position: fixed; inset: -300px; z-index: -1;
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 300vw; height: 300vh;
+    z-index: -1;
     background-color: rgba(238, 245, 255, 0.42);            /* 솔리드 틴트 */
-    background-image:
-      radial-gradient(ellipse at center, transparent 40%, rgba(20, 34, 60, 0.38) 100%),  /* 비네트 */
-      radial-gradient(rgba(29, 43, 69, 0.30) 1px, transparent 1.6px);                    /* 도트 */
-    background-size: 100% 100%, 4px 4px;
+    background-image: radial-gradient(rgba(29, 43, 69, 0.30) 1px, transparent 1.6px); /* 도트 */
+    background-size: 4px 4px;
     pointer-events: none;
   }
 
