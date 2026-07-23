@@ -35,9 +35,6 @@
     z-index: -2; overflow: hidden;
     pointer-events: none;
   }
-  #bgWrap {
-    height: 100lvh;
-  }
   #bgWrap iframe {
     position: absolute; top: 50%; left: 50%;
     transform: translate(-50%, -50%) scale(var(--zoom));
@@ -48,7 +45,7 @@
 
   /* ── 도트 + 틴트 오버레이 ── */
   #overlay {
-    position: fixed; inset: -15vh -8vw; z-index: -1;
+    position: fixed; inset: -25vh -10vw; z-index: -1;
     background-color: rgba(238, 245, 255, 0.42);            /* 솔리드 틴트 */
     background-image:
       radial-gradient(ellipse at center, transparent 40%, rgba(20, 34, 60, 0.38) 100%),  /* 비네트 */
@@ -194,8 +191,13 @@
   function sizeBg() {
     var f = document.querySelector("#bgWrap iframe");
     if (!f) return;
-    var w = window.innerWidth;
-    var h = Math.max(window.innerHeight, document.documentElement.clientHeight) + 80;
+    var w = Math.max(window.innerWidth, document.documentElement.clientWidth || 0);
+    var h = Math.max(
+      window.innerHeight,
+      document.documentElement.clientHeight || 0,
+      (window.visualViewport ? window.visualViewport.height : 0)
+    ) + 200;
+    w += 40;
     var vw = Math.max(w, h * 16 / 9);
     var vh = Math.max(h, w * 9 / 16);
     f.style.width = vw + "px";
@@ -203,6 +205,8 @@
   }
   window.addEventListener("resize", sizeBg);
   window.addEventListener("orientationchange", function () { setTimeout(sizeBg, 300); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", sizeBg);
+  setInterval(sizeBg, 2000);
 
   var ytPlayer = null;
   var tag = document.createElement("script");
