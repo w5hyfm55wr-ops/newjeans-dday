@@ -14,6 +14,7 @@
     --ink: #1d2b45;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     min-height: 100vh;
     display: flex;
@@ -23,47 +24,105 @@
     background: linear-gradient(160deg, var(--sky) 0%, var(--paper) 55%, #ffffff 100%);
     color: var(--ink);
     padding: 24px;
+    overflow: hidden;
   }
-  .card { text-align: center; max-width: 560px; width: 100%; position: relative; }
+
+  /* ── 유튜브 배경 ── */
+  #bgWrap {
+    position: fixed; inset: 0;
+    z-index: -2; overflow: hidden;
+    pointer-events: none;
+  }
+  #bgWrap iframe {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: max(100vw, 177.78vh);
+    height: max(100vh, 56.25vw);
+    border: 0;
+  }
+
+  /* ── 도트 + 틴트 오버레이 ── */
+  #overlay {
+    position: fixed; inset: 0; z-index: -1;
+    background-color: rgba(238, 245, 255, 0.42);            /* 솔리드 틴트 */
+    background-image:
+      radial-gradient(ellipse at center, transparent 40%, rgba(20, 34, 60, 0.38) 100%),  /* 비네트 */
+      radial-gradient(rgba(29, 43, 69, 0.30) 1px, transparent 1.6px);                    /* 도트 */
+    background-size: 100% 100%, 4px 4px;
+    pointer-events: none;
+  }
+
+  .card {
+    text-align: center; max-width: 580px; width: 100%; position: relative;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    border-radius: 28px;
+    padding: 40px 32px 34px;
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 20px 60px rgba(20, 34, 60, 0.25);
+  }
   .lang {
-    position: absolute; top: -8px; right: 0;
-    border: 1.5px solid var(--sky); background: #fff; color: var(--denim);
+    position: absolute; top: 16px; right: 16px;
+    border: 1.5px solid var(--sky); background: rgba(255,255,255,0.9); color: var(--denim);
     font-size: 13px; font-weight: 700; padding: 6px 14px;
     border-radius: 999px; cursor: pointer;
   }
   .bunny { font-size: 56px; }
-  h1 { font-size: 20px; font-weight: 600; margin-top: 12px; color: var(--denim); }
+  h1 { font-size: 20px; font-weight: 600; margin-top: 12px; color: var(--denim);
+       text-shadow: 0 1px 6px rgba(255,255,255,0.8); }
   .dday {
     font-size: clamp(64px, 18vw, 120px);
     font-weight: 800; letter-spacing: -2px;
     color: var(--denim); margin: 8px 0 4px;
+    text-shadow: 0 2px 18px rgba(255,255,255,0.85);
   }
-  .sub { font-size: 15px; color: #5a6c8c; }
+  .sub { font-size: 15px; color: #3d5170; text-shadow: 0 1px 6px rgba(255,255,255,0.8); }
   .clock { display: flex; justify-content: center; gap: 10px; margin: 28px 0; }
   .unit {
-    background: #fff; border: 1.5px solid var(--sky); border-radius: 14px;
+    background: rgba(255,255,255,0.75); border: 1.5px solid var(--sky); border-radius: 14px;
     padding: 12px 0; width: 76px;
-    box-shadow: 0 4px 14px rgba(43, 90, 167, 0.10);
+    box-shadow: 0 4px 14px rgba(43, 90, 167, 0.12);
+    backdrop-filter: blur(3px);
   }
   .unit b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
-  .unit span { font-size: 12px; color: #7c8db0; }
-  .bar { height: 12px; background: #e3edfb; border-radius: 999px; overflow: hidden; }
+  .unit span { font-size: 12px; color: #5a6c8c; }
+  .bar { height: 12px; background: rgba(227,237,251,0.85); border-radius: 999px; overflow: hidden; }
   .bar > div {
     height: 100%;
     background: linear-gradient(90deg, #7fb0ee, var(--denim));
     border-radius: 999px; transition: width 0.6s ease;
   }
-  .bar-label { font-size: 12px; color: #7c8db0; margin-top: 6px; }
+  .bar-label { font-size: 12px; color: #45587a; margin-top: 6px; text-shadow: 0 1px 5px rgba(255,255,255,0.8); }
   .copy {
     margin-top: 26px; border: none; background: var(--denim); color: #fff;
     font-size: 15px; font-weight: 600; padding: 12px 22px;
     border-radius: 999px; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(43,90,167,0.35);
   }
   .copy:active { transform: scale(0.97); }
-  footer { margin-top: 18px; font-size: 11px; color: #9aa9c4; }
+  footer { margin-top: 18px; font-size: 11px; color: #63779c; text-shadow: 0 1px 5px rgba(255,255,255,0.8); }
+
+  /* ── 지금 재생 중 + 소리 버튼 ── */
+  .np {
+    position: fixed; right: 14px; bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,0.85); border: 1.5px solid var(--sky);
+    border-radius: 999px; padding: 6px 8px 6px 14px;
+    font-size: 12px; color: var(--denim); font-weight: 600;
+    backdrop-filter: blur(3px);
+  }
+  .np button {
+    border: none; background: var(--denim); color: #fff;
+    width: 28px; height: 28px; border-radius: 50%;
+    cursor: pointer; font-size: 13px; line-height: 1;
+  }
 </style>
 </head>
 <body>
+<div id="bgWrap"><div id="player"></div></div>
+<div id="overlay"></div>
+
 <div class="card">
   <button class="lang" id="langBtn">EN</button>
   <div class="bunny">🐰</div>
@@ -86,12 +145,48 @@
   <footer id="foot"></footer>
 </div>
 
+<div class="np">♪ <span id="npTitle"></span><button id="muteBtn" title="sound">🔇</button></div>
+
 <script>
   // 모든 계산은 KST(UTC+9) 고정 기준 / All math pinned to KST (UTC+9)
   var EXPIRY = Date.UTC(2029, 6, 30, 15, 0, 0);  // 2029-07-31 00:00 KST
   var START  = Date.UTC(2022, 6, 21, 15, 0, 0);  // 2022-07-22 00:00 KST (debut)
 
   var PAGE_URL = location.origin + location.pathname;
+
+  // ── 배경 뮤비: 셋 중 랜덤 ──
+  var MVS = [
+    { id: "ft70sAYrFyY", name: "Bubble Gum" },
+    { id: "jOTfBlKSQYY", name: "ETA" },
+    { id: "ZncbtRo7RXs", name: "Supernatural" }
+  ];
+  var mv = MVS[Math.floor(Math.random() * MVS.length)];
+  document.getElementById("npTitle").textContent = "NewJeans — " + mv.name;
+
+  var ytPlayer = null;
+  var tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
+  window.onYouTubeIframeAPIReady = function () {
+    ytPlayer = new YT.Player("player", {
+      videoId: mv.id,
+      playerVars: {
+        autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: mv.id,
+        modestbranding: 1, rel: 0, playsinline: 1, disablekb: 1, iv_load_policy: 3
+      },
+      events: {
+        onReady: function (e) { e.target.mute(); e.target.playVideo(); }
+      }
+    });
+  };
+
+  var muted = true;
+  document.getElementById("muteBtn").addEventListener("click", function () {
+    if (!ytPlayer) return;
+    muted = !muted;
+    if (muted) { ytPlayer.mute(); this.textContent = "🔇"; }
+    else { ytPlayer.unMute(); ytPlayer.setVolume(40); this.textContent = "🔊"; }
+  });
 
   var STR = {
     ko: {
