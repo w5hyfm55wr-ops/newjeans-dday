@@ -205,7 +205,10 @@
         modestbranding: 1, rel: 0, playsinline: 1, disablekb: 1, iv_load_policy: 3
       },
       events: {
-        onReady: function (e) { e.target.mute(); e.target.playVideo(); sizeBg(); },
+        onReady: function (e) {
+          e.target.mute(); e.target.playVideo(); sizeBg();
+          try { e.target.unloadModule("captions"); e.target.unloadModule("cc"); } catch (err) {}
+        },
         onStateChange: function (e) {
           if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) e.target.playVideo();
         }
