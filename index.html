@@ -161,9 +161,15 @@
   @keyframes armswing { 0%,100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
   #bunnyDancer .notes { font-size: 18px; animation: notesfloat 1.2s ease-in-out infinite; }
   #bunnyDancer .caption {
-    margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--denim);
-    background: rgba(255,255,255,0.9); border-radius: 999px; padding: 3px 10px;
-    display: inline-block;
+    margin-top: 0; font-size: 19px; font-weight: 900; font-style: italic;
+    color: var(--denim); display: inline-block; letter-spacing: 0.5px;
+    text-shadow: -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 2px 2px 0 #fff,
+                 0 3px 6px rgba(20, 34, 60, 0.35);
+    animation: captionwig 0.45s ease-in-out infinite;
+  }
+  @keyframes captionwig {
+    0%, 100% { transform: rotate(-10deg) scale(1); }
+    50% { transform: rotate(-2deg) scale(1.12); }
   }
   @keyframes supershy {
     0%   { transform: translateY(0) rotate(-14deg) scale(1); }
@@ -451,7 +457,7 @@
         fx += dx * 0.02 + Math.sin(Date.now() / 90) * 1.6;
         fy += dy * 0.02 + Math.cos(Date.now() / 70) * 1.6;
         angle = Math.sin(Date.now() / 120) * 20;
-        var flip = dx < 0 ? -1 : 1;
+        var flip = dx < 0 ? 1 : -1;
         fly.style.transform =
           "translate(" + fx + "px," + fy + "px) scaleX(" + flip + ") rotate(" + angle + "deg)";
       }
