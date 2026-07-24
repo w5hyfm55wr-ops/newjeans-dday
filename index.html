@@ -124,12 +124,54 @@
     cursor: pointer; font-size: 13px; line-height: 1;
   }
 
+  /* ── 파리 & 토끼 이스터에그 ── */
+  #fly {
+    position: fixed; left: 0; top: 0;
+    font-size: 34px; z-index: 50;
+    cursor: pointer; user-select: none;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35));
+    transition: opacity 0.15s;
+    will-change: transform;
+  }
+  #fly.hidden { opacity: 0; pointer-events: none; }
+  @keyframes buzzwing { 0%,100% { rotate: -8deg; } 50% { rotate: 8deg; } }
+
+  #bunnyDancer {
+    position: fixed; left: 0; top: 0;
+    z-index: 51; pointer-events: none;
+    display: none; text-align: center;
+    user-select: none;
+  }
+  #bunnyDancer .b { font-size: 64px; display: inline-block;
+    animation: supershy 0.45s ease-in-out infinite; }
+  #bunnyDancer .notes { font-size: 18px; animation: notesfloat 1.2s ease-in-out infinite; }
+  #bunnyDancer .caption {
+    margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--denim);
+    background: rgba(255,255,255,0.9); border-radius: 999px; padding: 3px 10px;
+    display: inline-block;
+  }
+  @keyframes supershy {
+    0%   { transform: translateY(0) rotate(-14deg) scale(1); }
+    25%  { transform: translateY(-14px) rotate(0deg) scale(1.06); }
+    50%  { transform: translateY(0) rotate(14deg) scale(1); }
+    75%  { transform: translateY(-14px) rotate(0deg) scale(1.06); }
+    100% { transform: translateY(0) rotate(-14deg) scale(1); }
+  }
+  @keyframes notesfloat {
+    0% { opacity: 0; transform: translateY(6px); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-14px); }
+  }
+  @keyframes bunnypop {
+    0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); }
+  }
+
   @media (orientation: portrait) {
     :root { --zoom: 1.35; }    /* 세로 화면은 살짝만 크롭 */
   }
 
   @media (max-width: 480px) {
-    body { padding: 10px; overflow-y: auto; }
+    body { padding: 24px 22px; overflow-y: auto; }
     .card { padding: 22px 12px 20px; border-radius: 20px; }
     .bunny { font-size: 38px; }
     h1 { font-size: 15px; margin-top: 8px; }
@@ -172,6 +214,13 @@
   <button class="copy" id="copyBtn"></button>
 
   <footer id="foot"></footer>
+</div>
+
+<div id="fly" class="hidden" title="벌을 잡아라!">🐝</div>
+<div id="bunnyDancer">
+  <div class="notes">♪ ✨ ♪</div>
+  <div class="b">🐰</div>
+  <div class="caption">Super Shy~</div>
 </div>
 
 <div class="np">♪ <span id="npTitle"></span><button id="muteBtn" title="sound">🔇</button></div>
@@ -341,6 +390,70 @@
 
   applyLang();
   setInterval(tick, 1000);
+
+  // ── 이스터에그: 파리 잡기 → 토끼 슈퍼샤이 댄스 ──
+  (function () {
+    var fly = document.getElementById("fly");
+    var bunny = document.getElementById("bunnyDancer");
+    var fx = 100, fy = 100, tx = 300, ty = 300, angle = 0;
+    var caught = false;
+
+    function vw() { return window.innerWidth; }
+    function vh() { return window.innerHeight; }
+
+    function newTarget() {
+      tx = 30 + Math.random() * (vw() - 60);
+      ty = 30 + Math.random() * (vh() - 60);
+    }
+
+    function loop() {
+      if (!caught && !fly.classList.contains("hidden")) {
+        var dx = tx - fx, dy = ty - fy;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 20) newTarget();
+        fx += dx * 0.02 + Math.sin(Date.now() / 90) * 1.6;
+        fy += dy * 0.02 + Math.cos(Date.now() / 70) * 1.6;
+        angle = Math.sin(Date.now() / 120) * 20;
+        var flip = dx < 0 ? -1 : 1;
+        fly.style.transform =
+          "translate(" + fx + "px," + fy + "px) scaleX(" + flip + ") rotate(" + angle + "deg)";
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function spawnFly() {
+      caught = false;
+      fx = Math.random() < 0.5 ? -30 : vw() + 30;
+      fy = Math.random() * vh() * 0.7 + 40;
+      newTarget();
+      fly.classList.remove("hidden");
+    }
+
+    function catchFly(e) {
+      if (caught) return;
+      caught = true;
+      e.preventDefault();
+      fly.classList.add("hidden");
+
+      // 토끼 등장: 잡은 자리에서 팝!
+      bunny.style.display = "block";
+      var bw = 120;
+      var bx = Math.min(Math.max(fx - bw / 2, 8), vw() - bw - 8);
+      var by = Math.min(Math.max(fy - 60, 8), vh() - 130);
+      bunny.style.transform = "translate(" + bx + "px," + by + "px)";
+      var b = bunny.querySelector(".b");
+      b.style.animation = "none"; void b.offsetWidth;
+      b.style.animation = "bunnypop 0.4s ease, supershy 0.45s ease-in-out 0.4s infinite";
+
+      setTimeout(function () { bunny.style.display = "none"; }, 4000);
+      setTimeout(spawnFly, 7000 + Math.random() * 6000);
+    }
+
+    fly.addEventListener("pointerdown", catchFly);
+
+    loop();
+    setTimeout(spawnFly, 3000);  // 첫 파리는 3초 뒤 등장
+  })();
 </script>
 </body>
 </html>
