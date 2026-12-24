@@ -520,23 +520,25 @@
       if(route.length>100) route.pop();
     }
   }
+  // Stagger takeoff by 42, 49, 50 and 43 ms without changing the total delay.
+  const desktopDelay=[155,197,246,296,339];
   // Pick a loose formation once per stop, keeping each hover stable.
   // Adjacent members occupy opposite bands so their faces stay clear.
   let previousCenter=0, previousSide=1, lastStop;
   function newDesktopRest(p) {
     if(lastStop && Math.hypot(lastStop.x-p.x,lastStop.y-p.y)<6) return lastStop.rest;
     lastStop=p;
-    const shift=14+Math.random()*6;
+    const shift=5+Math.random()*3;
     previousCenter=previousCenter>=29 ? 29-shift : 29+shift;
     if(Math.random()<.65) previousSide*=-1;
     return characters.map((_,j)=>{
       const band=(j%2?-1:1)*previousSide;
-      return previousCenter+band*(19+Math.random()*8)+(Math.random()*8-4);
+      return previousCenter+band*(15+Math.random()*4);
     });
   }
   function desktopTarget(i,now,margin) {
     // Replay the path without delaying the cursor itself or the orbit controls.
-    const cutoff=now-155-i*46;
+    const cutoff=now-desktopDelay[i];
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
     const p=route[start] || pointer;
