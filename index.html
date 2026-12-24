@@ -502,7 +502,7 @@
   function mobileTarget(i,now=Infinity) {
     let remaining=52+i*Math.min(43,Math.max(30,(viewportWidth-136)/4));
     // Each member takes off a little later, even after a single long tap jump.
-    const cutoff=now-i*38;
+    const cutoff=now-95-i*55;
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
     let a=route[start] || pointer;
