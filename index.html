@@ -561,26 +561,27 @@
     keepSpacing=characters.every((c,i)=>!i || c.x-characters[i-1].x>=35.9);
   }
   function desktopSlot(p,margin) {
-    // The cursor extends 45px right of its hotspot. Keep 8px of clear space.
-    const half=margin-4;
-    const rightGap=45+8+half, leftGap=8+half;
-    const rightRoom=viewportWidth-margin-p.x-rightGap;
-    const leftRoom=p.x-margin-leftGap;
-    const sx=rightRoom>=160 || rightRoom>=leftRoom ? 1 : -1;
-    const gap=sx===1 ? rightGap : leftGap;
-    const spacing=clamp((sx===1 ? rightRoom : leftRoom)/4,0,40);
-    const left=p.x+sx*gap-(sx<0 ? 4*spacing : 0);
-    return {p,left,spacing};
+    // Center the five slots on the visible stick, offset from its hotspot.
+    const cx=p.x+23;
+    const side=margin+26;
+    const radius=side+42;
+    const left=clamp(cx-radius,margin,viewportWidth-margin-2*radius);
+    return {p,left,spacing:40,side};
   }
   function desktopTarget(i,now,margin,slot=desktopSlot(route[0]||pointer,margin)) {
-    const {p,left,spacing}=slot;
+    const {p,left,side}=slot;
     if(!p.rest) p.rest=newDesktopRest();
-    const sy=p.y>viewportHeight-margin-106 ? -1 : 1;
-    const x=left+i*spacing;
-    const edge=sy===1?p.y:viewportHeight-p.y;
-    const rest=p.rest[i]+Math.max(0,margin+4-edge-Math.min(...p.rest));
-    const y=p.y+sy*rest+Math.sin(now/350+characters[i].phase)*3;
-    return {x:clamp(x,margin,viewportWidth-margin), y:clamp(y,margin,viewportHeight-margin)};
+    const x=left+[0,42,42+side,42+2*side,84+2*side][i];
+    const bob=Math.sin(now/350+characters[i].phase)*3;
+    let y=p.y+42+p.rest[i]-29;
+    if(Math.abs(x-p.x-23)<side-.01){
+      // Keep the middle member clear of the cursor and grip.
+      const lift=(i%2)*22;
+      y=p.y>=margin*2+32 ? p.y-margin-7-lift : p.y+82+margin+4+lift;
+    } else if(p.y>viewportHeight-margin-66) {
+      y=p.y-34+p.rest[i]-29;
+    }
+    return {x:clamp(x,margin,viewportWidth-margin),y:clamp(y+ bob,margin,viewportHeight-margin)};
   }
   function flyDesktop(c,i,now,dt,margin) {
     const target=desktopTarget(i,now,margin,flightSlots[i]);
@@ -596,24 +597,13 @@
   }
 
   // Only turn after real travel toward a new target, never on spring rebound.
-  function desktopTurn(c,now,dx) {
-    if(c.turnAt!==undefined){
-      const age=now-c.turnAt;
-      if(age>=35 || Math.abs(c.x-c.turnX)>12) c.facing=c.turnTo;
-      if(age<75) return true;
-      c.turnAt=undefined;
-      c.trailStart=now;
-    }
+  function desktopTurn(c,dx) {
     const reverse=dx*c.facing<0 && (c.aimX-c.x)*c.facing<-4;
-    c.reverseDistance=reverse ? (c.reverseDistance||0)+Math.abs(dx) : 0;
-    if(c.reverseDistance<2.5) return false;
-    c.reverseDistance=0;
-    c.turnAt=now;
-    c.turnX=c.x;
-    c.turnTo=-c.facing;
-    if(Math.abs(dx)>12) c.facing=c.turnTo;
-    c.history.length=0;
-    return true;
+    c.reverseDistance=reverse ? c.reverseDistance+Math.abs(dx) : 0;
+    if(c.reverseDistance>=2.5){
+      c.facing=-c.facing;
+      c.reverseDistance=0;
+    }
   }
 
   function mobileTarget(i,now=Infinity) {
@@ -655,7 +645,7 @@
       route.length=0; recordRoute(performance.now());
       characters.forEach((c, i) => {
         const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,c.el.offsetWidth/2+4);
-        c.turnAt=c.trailStart=undefined; c.reverseDistance=0;
+        c.lastFlight=-Infinity; c.reverseDistance=0;
         c.x = target.x; c.y = target.y; c.vx = c.vy = 0; c.history = [];
       });
       active = true;
@@ -683,15 +673,19 @@
   function trail(c,now,size,speed) {
     if(!ctx) return;
     trailsVisible=true;
-    if(now-c.sampleAt>=16){
+    const delta=now-(c.tailAt??now); c.tailAt=now;
+    if(now-c.sampleAt>=12){
       c.history.unshift({x:c.x,y:c.y,time:now});
       c.sampleAt=now;
     }
     const path=[{x:c.x,y:c.y,d:0}];
     let length=0;
-    const maxLength=Math.min(260,Math.max(100,size*2+speed*.055));
+    const desired=Math.min(touchScreen.matches?355:490,size*2.4+speed*.14);
+    const fade=Math.exp(-Math.min(delta,150)/170);
+    c.tailLength=Math.max(desired,(c.tailLength||0)*fade);
+    const maxLength=c.tailLength;
     for(const sample of c.history){
-      if(now-sample.time>330) break;
+      if(now-sample.time>550) break;
       const a=path[path.length-1],dx=sample.x-a.x,dy=sample.y-a.y;
       const step=Math.hypot(dx,dy);
       if(step<.5) continue;
@@ -700,10 +694,8 @@
       path.push({x:a.x+dx*used/step,y:a.y+dy*used/step,d:length});
       if(length>=maxLength) break;
     }
-    c.history.length=Math.min(c.history.length,22);
-    const growth=c.trailStart===undefined ? 1 : clamp((now-c.trailStart)/85,0,1);
-    const minimum=(speed>65?105:65)*growth;
-    if(!length && !minimum) return;
+    c.history.length=Math.min(c.history.length,48);
+    const minimum=Math.min(maxLength,speed>65?130:65);
     if(length<minimum){
       const tip=path[path.length-1],previous=path[path.length-2];
       const angle=previous ? Math.atan2(previous.y-tip.y,previous.x-tip.x) : c.heading;
@@ -793,25 +785,30 @@
       c.x = x; c.y = y;
       const speed = Math.hypot(c.vx, c.vy);
       if (speed > 12) c.heading = Math.atan2(c.vy, c.vx);
-      const mode = held || scattering || speed > (c.mode === 'flying' ? 30 : 65) ? 'flying' : 'idle';
-      if (mode !== c.mode) { c.mode = mode; c.modeSince = now; }
       const desktopFlight=!touchScreen.matches && !held && !scattering;
-      const turning=desktopFlight && desktopTurn(c,now,x-prevX);
-      if(!desktopFlight){
-        c.turnAt=c.trailStart=undefined;
+      const moving=speed>(c.mode==='flying'?30:65);
+      if(desktopFlight){
+        desktopTurn(c,x-prevX);
+        if(moving) c.lastFlight=now;
+      }else{
+        c.lastFlight=-Infinity;
         c.reverseDistance=0;
         if(Math.abs(c.vx)>15) c.facing=c.vx<0?-1:1;
       }
+      // Bridge the brief speed minimum at a bend without resetting the ribbon.
+      const coasting=desktopFlight && c.mode==='flying' &&
+        (now-c.lastFlight<135 || now-route[0].time<155);
+      const mode=held || scattering || moving || coasting ? 'flying' : 'idle';
+      if(mode!==c.mode){c.mode=mode;c.modeSince=now;}
       const elapsed = now - c.modeSince + i * 95;
-      const column = turning ? (now-c.turnAt<35 ? 1 : 0) : mode === 'flying' ? (i === 4 ? 7 : 6) : idleFrames[Math.floor(elapsed / 180) % idleFrames.length];
-      const pose=turning?'turning':mode;
-      if (c.el.dataset.frame !== String(column) || c.el.dataset.state!==pose) {
-        c.el.dataset.state = pose; c.el.dataset.frame = String(column);
+      const column = mode === 'flying' ? (i === 4 ? 7 : 6) : idleFrames[Math.floor(elapsed / 180) % idleFrames.length];
+      if (c.el.dataset.frame !== String(column) || c.el.dataset.state!==mode) {
+        c.el.dataset.state = mode; c.el.dataset.frame = String(column);
         c.el.style.backgroundPosition = `${column / 7 * 100}% ${i / 4 * 100}%`;
       }
       c.el.style.transform = `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) scaleX(${c.facing})`;
-      if (pose === 'flying') trail(c, now, size, speed);
-      else c.history.length = 0;
+      if (mode === 'flying') trail(c, now, size, speed);
+      else {c.history.length=0;c.tailLength=0;}
     });
     frame = requestAnimationFrame(animate);
   }
