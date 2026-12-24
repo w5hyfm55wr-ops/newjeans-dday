@@ -162,10 +162,11 @@
   left: 0;
   width: clamp(40px, 5vw, 58px);
   aspect-ratio: 1;
+  background-image:var(--atlas);
   background-repeat: no-repeat;
   background-size: 800% 500%;
   opacity: 0;
-  filter: drop-shadow(0 3px 3px rgba(29, 43, 69, .22));
+
   will-change: transform;
   transition: opacity .2s;
 }
@@ -461,11 +462,18 @@
   layer.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
+  // Keep the multi-megabyte atlas out of per-frame style resolution.
+  if (layer.style) {
+    const data=atob(atlasURL.split(',')[1]);
+    const bytes=new Uint8Array(data.length);
+    for(let n=0;n<data.length;n++) bytes[n]=data.charCodeAt(n);
+    const spriteURL=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+    layer.style.setProperty('--atlas',`url("${spriteURL}")`);
+  }
   const characters = colors.map((color, i) => {
     const el = document.createElement('div');
     el.className = 'character-follower';
-    el.style.backgroundImage = `url("${atlasURL}")`;
-    el.style.setProperty("--atlas", el.style.backgroundImage);
+
     layer.appendChild(el);
     return { el, color, x: pointer.x, y: pointer.y, vx: 0, vy: 0,
       phase: i * Math.PI * 2 / colors.length, history: [], heading: -Math.PI / 2,
@@ -484,7 +492,7 @@
   function resize() {
     viewportWidth = innerWidth;
     viewportHeight = innerHeight;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, touchScreen.matches ? 1.5 : 1);
     canvas.width = Math.round(viewportWidth * dpr);
     canvas.height = Math.round(viewportHeight * dpr);
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -503,12 +511,17 @@
     c.x+=a*dx+b*c.vx; c.y+=a*dy+b*c.vy;
     c.vx=vx;c.vy=vy;
   }
+  function desktopTarget(i,now,margin) {
+    // All five respond to the latest mouse event, with independent springs.
+    const sx=pointer.x>viewportWidth-margin-195 ? -1 : 1;
+    const sy=pointer.y>viewportHeight-margin-106 ? -1 : 1;
+    const x=pointer.x+sx*(35+i*40);
+    const y=pointer.y+sy*(38+i*16)+Math.sin(now/350+characters[i].phase)*3;
+    return {x:clamp(x,margin,viewportWidth-margin), y:clamp(y,margin,viewportHeight-margin)};
+  }
   function flyDesktop(c,i,now,dt,margin) {
-    const leader=i===0 ? pointer : characters[i-1];
-    const x=leader.x+(i===0 ? 35 : 40);
-    const y=leader.y+(i===0 ? 38 : 16)+Math.sin(now/350+c.phase)*3;
-    spring(c,clamp(x,margin,viewportWidth-margin),
-      clamp(y,margin,viewportHeight-margin),dt,28,i===0 ? .72 : .84);
+    const target=desktopTarget(i,now,margin);
+    spring(c,target.x,target.y,dt,48/(1+i*.38),.72);
   }
 
   // Replay the cursor position with a separate takeoff delay for each member.
@@ -525,17 +538,12 @@
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
     const p=route[start] || pointer;
-    const right=viewportWidth-28;
-    const down=p.y<viewportHeight-280 || p.y<viewportHeight/2;
-    const dir=down ? 1 : -1;
-    // Keep the tip fixed and swing the row vertically when the right edge is close.
-    const space=Math.max(0,right-p.x);
-    const dx=Math.min(42,Math.max(0,(space-63)/4));
-    const dy=Math.sqrt(Math.max(0,42*42-dx*dx));
-    const x=Math.min(right,p.x+63)+i*dx;
-    const yStart=p.y+dir*(26+68*clamp((61-space)/25,0,1));
-    const y=clamp(yStart,28+(down?0:4*dy),viewportHeight-28-(down?4*dy:0));
-    return {x,y:y+dir*i*dy};
+    // A compact group of three and two beside the lightstick.
+    const [x,y]=[[54,14],[93,8],[129,21],[70,51],[110,53]][i];
+    const side=p.x+151>viewportWidth ? -1 : 1;
+    const above=p.y>viewportHeight-80;
+    const baseX=clamp(p.x,side<0?156:0,side>0?viewportWidth-156:viewportWidth);
+    return {x:baseX+side*x,y:clamp(p.y,20,viewportHeight-20)+(above?-y:y)};
   }
   function flyMobile(c,i,now,dt,margin) {
     const target=mobileTarget(i,now);
@@ -548,8 +556,7 @@
     if (event) { pointer.x = event.clientX; pointer.y = event.clientY; }
     if (!active) {
       characters.forEach((c, i) => {
-        const target = touchScreen.matches ? mobileTarget(i) :
-          { x: pointer.x + 35 + i * 40, y: pointer.y + 38 + i * 16 };
+        const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,33);
         c.x = target.x; c.y = target.y; c.vx = c.vy = 0; c.history = [];
       });
       active = true;
@@ -581,7 +588,7 @@
       c.history.unshift({ x: c.x, y: c.y, time: now });
       c.sampleAt = now;
     }
-    c.history = c.history.filter(p => now - p.time < 650).slice(0, 34);
+    c.history = c.history.filter(p => now - p.time < 300).slice(0, 13);
     const points = [{ x: c.x, y: c.y }, ...c.history];
     let length = 0;
     for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i-1].x, points[i].y - points[i-1].y);
@@ -589,9 +596,9 @@
     const minLength = speed > 65 ? 105 : 65;
     const end = points[points.length - 1];
     if (length < minLength) {
-      for (let k = 1; k <= 12; k++) points.push({
-        x: end.x - Math.cos(c.heading) * (minLength - length) * k / 12,
-        y: end.y - Math.sin(c.heading) * (minLength - length) * k / 12
+      for (let k = 1; k <= 6; k++) points.push({
+        x: end.x - Math.cos(c.heading) * (minLength - length) * k / 6,
+        y: end.y - Math.sin(c.heading) * (minLength - length) * k / 6
       });
     }
     const distances = [0];
@@ -619,12 +626,18 @@
   function animate(now) {
     frame = 0;
     if (!active || reducedMotion.matches || document.hidden) return;
-    const dt = Math.max(.001, Math.min((now - (lastTime || now - 16.67)) / 1000, .033));
+    const elapsedSeconds = Math.max(.001,(now - (lastTime || now - 16.67)) / 1000);
+    const dt = Math.min(elapsedSeconds,.15);
     lastTime = now;
-    if (held) heldSeconds += dt;
+    if (held) {
+      const step = heldSeconds ? elapsedSeconds : Math.min(elapsedSeconds,.0167);
+      const prior = heldSeconds;
+      heldSeconds += step;
+      orbitAngle += 11.2*step + 25.2*(Math.exp(-heldSeconds/3)-Math.exp(-prior/3));
+    }
     // Synchronize orbit growth and acceleration without discontinuities in phase.
     const progress = held ? spinProgress() : 0;
-    orbitAngle += held ? dt * (2.8 + 8.4 * progress) : 0;
+
     const scattering = !held && now < scatterUntil;
     if(touchScreen.matches) recordRoute(now);
     const shortSide = Math.min(viewportWidth, viewportHeight);
@@ -654,7 +667,7 @@
         const drag = Math.exp(-2.6 * dt); c.vx *= drag; c.vy *= drag;
       } else if (held) {
         // A faster response keeps the ellipses open at high angular speeds.
-        const follow = 1 - Math.exp(-22 * dt);
+        const follow = 1 - Math.exp(-38 * dt);
         c.vx = (targetX - c.x) * follow / dt;
         c.vy = (targetY - c.y) * follow / dt;
       } else if (touchScreen.matches) {
@@ -742,7 +755,7 @@
     padOn=on;
     surface.hidden=cursor.hidden=!on;
     if(on){
-      pointer.x=Math.max(22,(innerWidth-231)/2);pointer.y=Math.max(32,Math.min(innerHeight*.13,document.querySelector(".card").getBoundingClientRect().top-76));
+      pointer.x=Math.max(22,(innerWidth-140)/2);pointer.y=Math.max(32,Math.min(innerHeight*.13,document.querySelector(".card").getBoundingClientRect().top-76));
       route.length=0;
       showCursor();
     }
