@@ -581,47 +581,55 @@
     });
   }
   let trailsVisible = false;
-  function trail(c, now, size, speed) {
-    trailsVisible = true;
-    if (!ctx) return;
-    if (now - c.sampleAt >= 20) {
-      c.history.unshift({ x: c.x, y: c.y, time: now });
-      c.sampleAt = now;
+  function trail(c,now,size,speed) {
+    if(!ctx) return;
+    trailsVisible=true;
+    if(now-c.sampleAt>=16){
+      c.history.unshift({x:c.x,y:c.y,time:now});
+      c.sampleAt=now;
     }
-    c.history = c.history.filter(p => now - p.time < 300).slice(0, 13);
-    const points = [{ x: c.x, y: c.y }, ...c.history];
-    let length = 0;
-    for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i-1].x, points[i].y - points[i-1].y);
-    // Keep the ribbon visible through tight turns in flight.
-    const minLength = speed > 65 ? 105 : 65;
-    const end = points[points.length - 1];
-    if (length < minLength) {
-      for (let k = 1; k <= 6; k++) points.push({
-        x: end.x - Math.cos(c.heading) * (minLength - length) * k / 6,
-        y: end.y - Math.sin(c.heading) * (minLength - length) * k / 6
-      });
+    const path=[{x:c.x,y:c.y,d:0}];
+    let length=0;
+    const maxLength=Math.min(260,Math.max(100,size*2+speed*.055));
+    for(const sample of c.history){
+      if(now-sample.time>330) break;
+      const a=path[path.length-1],dx=sample.x-a.x,dy=sample.y-a.y;
+      const step=Math.hypot(dx,dy);
+      if(step<.5) continue;
+      const used=Math.min(maxLength-length,step);
+      length+=used;
+      path.push({x:a.x+dx*used/step,y:a.y+dy*used/step,d:length});
+      if(length>=maxLength) break;
     }
-    const distances = [0];
-    for (let i = 1; i < points.length; i++) distances.push(distances[i-1] + Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y));
-    const total = distances[distances.length-1] || 1;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // Draw tail first and head last, beneath all character sprites.
-    for (let i = points.length - 1; i > 0; i--) {
-      const fade = Math.max(0, 1 - distances[i] / (total + 1));
-      ctx.beginPath(); ctx.moveTo(points[i].x,points[i].y); ctx.lineTo(points[i-1].x,points[i-1].y);
-      ctx.lineWidth = Math.max(1, size * .34 * fade);
-      ctx.strokeStyle = `rgba(${c.color},${.46 * fade + .035})`;
-      if (!touchScreen.matches) {
-        ctx.lineWidth = size * .48 * fade + .5;
-        ctx.strokeStyle = `rgba(${c.color},${.14 * fade})`;
-        ctx.stroke();
-        ctx.lineWidth = Math.max(1, size * .34 * fade);
-        ctx.strokeStyle = `rgba(${c.color},${.46 * fade + .035})`;
+    c.history.length=Math.min(c.history.length,22);
+    const minimum=speed>65?105:65;
+    if(length<minimum){
+      const tip=path[path.length-1],previous=path[path.length-2];
+      const angle=previous ? Math.atan2(previous.y-tip.y,previous.x-tip.x) : c.heading;
+      const extra=minimum-length;
+      length=minimum;
+      path.push({x:tip.x-extra*Math.cos(angle),y:tip.y-extra*Math.sin(angle),d:length});
+    }
+    // The final vertex always has zero width, even across a single long jump.
+    for(let i=0;i<path.length;i++){
+      const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)],p=path[i];
+      const scale=(1-p.d/length)/Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y));
+      p.nx=(a.y-b.y)*scale;p.ny=(b.x-a.x)*scale;
+    }
+    function ribbon(width,color){
+      ctx.beginPath();
+      ctx.moveTo(c.x+path[0].nx*width,c.y+path[0].ny*width);
+      for(let i=1;i<path.length;i++){
+        const p=path[i];ctx.lineTo(p.x+p.nx*width,p.y+p.ny*width);
       }
-      ctx.stroke();
-      ctx.lineWidth = Math.max(.7, size * .10 * fade);
-      ctx.strokeStyle = `rgba(255,255,255,${.48 * fade})`; ctx.stroke();
+      for(let i=path.length-2;i>=0;i--){
+        const p=path[i];ctx.lineTo(p.x-p.nx*width,p.y-p.ny*width);
+      }
+      ctx.fillStyle=color;ctx.fill();
     }
+    ribbon(size*.26,`rgba(${c.color},.16)`);
+    ribbon(size*.18,`rgba(${c.color},.55)`);
+    ribbon(size*.052,'rgba(255,255,255,.64)');
   }
   function animate(now) {
     frame = 0;
@@ -709,30 +717,20 @@
     characters.forEach(c => { c.history = []; c.vx = c.vy = 0; });
     ctx?.clearRect(0, 0, viewportWidth, viewportHeight);
   }
-  const interactive = target => target instanceof Element && target.closest('button,a,input,textarea,select,[contenteditable]');
-  window.addEventListener('pointermove', event => {
-    if (!event.isPrimary) return;
-    if (touchScreen.matches || event.pointerType === 'touch') return;
-    activate(event);
-  }, { passive: true });
-  window.addEventListener('pointerdown', event => {
-    if (touchScreen.matches || event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || interactive(event.target)) return;
-    activate(event); held = true; heldSeconds = 0; pointerId = event.pointerId;
-    scatterUntil = 0;
-  }, { passive: true });
-  window.addEventListener('pointerup', event => { if (!touchScreen.matches) release(event); }, { passive: true });
-  window.addEventListener('pointercancel', () => { if (!touchScreen.matches) reset(); }, { passive: true });
-
-  window.addEventListener('blur', () => { if (!touchScreen.matches) reset(); });
-  window.addEventListener('focus', () => { if (touchScreen.matches) activate(); });
-  window.addEventListener('resize', resize);
-  document.documentElement.addEventListener('pointerleave', () => { if (!touchScreen.matches) reset(); });
-  document.addEventListener('visibilitychange', () => {
-    reset(); if (!document.hidden && touchScreen.matches) activate();
-  });
-  reducedMotion.addEventListener('change', () => { reset(); if (touchScreen.matches) activate(); });
-  touchScreen.addEventListener('change', () => { reset(); if (touchScreen.matches) activate(); });
-  resize();
+  function mouseInput(signal) {
+    const options={passive:true,signal};
+    const mouse=e=>e.isPrimary && e.pointerType!=='touch';
+    window.addEventListener('pointermove',e=>{if(mouse(e)) activate(e);},options);
+    window.addEventListener('pointerdown',e=>{
+      if(!mouse(e) || e.button!==0 || e.target.closest?.('button,a,input,textarea,select,[contenteditable]')) return;
+      activate(e); held=true; heldSeconds=0; pointerId=e.pointerId; scatterUntil=0;
+    },options);
+    window.addEventListener('pointerup',release,options);
+    window.addEventListener('pointercancel',reset,options);
+    document.documentElement.addEventListener('pointerleave',reset,options);
+    window.addEventListener('blur',reset,options);
+  }
+  function touchInput(signal) {
   const surface=document.getElementById('cursorSurface');
   const cursor=document.getElementById('padCursor');
   let finger=null, holdTimer, pulseTimer;
@@ -787,7 +785,7 @@
     showCursor();
     finger={id:e.pointerId,x:e.clientX,y:e.clientY,travel:0,start:performance.now()};
     armSpin();
-  });
+  },{signal});
   function moveFinger(e){
     if(!finger || finger.id!==e.pointerId) return;
     const dx=e.clientX-finger.x,dy=e.clientY-finger.y;
@@ -799,7 +797,7 @@
     showCursor();
     if(!held && finger.travel>=5) armSpin();
   }
-  surface.addEventListener('pointermove',moveFinger,{passive:true});
+  surface.addEventListener('pointermove',moveFinger,{passive:true,signal});
   surface.addEventListener('pointerup',e=>{
     if(!finger || finger.id!==e.pointerId) return;
     moveFinger(e);
@@ -808,20 +806,43 @@
     finger=null;
     if(held) release(e);
     else if(click) tap();
-  });
+  },{signal});
   for(const event of ['pointercancel','lostpointercapture']){
-    surface.addEventListener(event,e=>{if(finger?.id===e.pointerId) cancelPad();});
+    surface.addEventListener(event,e=>{if(finger?.id===e.pointerId) cancelPad();},{signal});
   }
-  surface.addEventListener('contextmenu',e=>e.preventDefault());
+  surface.addEventListener('contextmenu',e=>e.preventDefault(),{signal});
   const fitCursor=()=>{if(padOn) showCursor();};
-  window.addEventListener('resize',fitCursor);
-  window.visualViewport?.addEventListener('resize',fitCursor);
-  window.addEventListener('blur',cancelPad);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) cancelPad();});
-  touchScreen.addEventListener('change',()=>setPad(touchScreen.matches));
-  setPad(touchScreen.matches);
+  window.addEventListener('resize',fitCursor,{signal});
+  window.visualViewport?.addEventListener('resize',fitCursor,{signal});
+  window.addEventListener('blur',cancelPad,{signal});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) cancelPad();},{signal});
+  signal.addEventListener('abort',()=>{
+    setPad(false);
+    clearTimeout(pulseTimer);
+    cursor.classList.remove('pulse');
+  },{once:true});
+  setPad(true);
 
-  if (touchScreen.matches) { recordRoute(performance.now()); activate(); }
+  }
+  let inputs;
+  function connectInput(){
+    inputs?.abort();
+    reset();
+    inputs=new AbortController();
+    if(touchScreen.matches){
+      touchInput(inputs.signal);
+      recordRoute(performance.now());
+      activate();
+    } else mouseInput(inputs.signal);
+  }
+  window.addEventListener('resize',resize);
+  document.addEventListener('visibilitychange',()=>{
+    reset(); if(!document.hidden && touchScreen.matches) activate();
+  });
+  reducedMotion.addEventListener('change',connectInput);
+  touchScreen.addEventListener('change',connectInput);
+  resize();
+  connectInput();
 })();
 
 </script>
