@@ -516,7 +516,17 @@
   function recordRoute(now) {
     const head=route[0];
     if(!head || Math.hypot(head.x-pointer.x,head.y-pointer.y)>=1){
-      route.unshift({...pointer,time:now});
+      const point={...pointer,time:now};
+      if(!touchScreen.matches){
+        // Treat small cursor tremors as part of the same stop.
+        const origin=head && (now-head.time>=90 ? head : head.origin);
+        if(origin && Math.hypot(origin.x-point.x,origin.y-point.y)<6){
+          point.origin={x:origin.x,y:origin.y};
+        }
+        point.rest=head?.rest && (point.origin || now-head.time<90 && !head.origin)
+          ? head.rest : newDesktopRest();
+      }
+      route.unshift(point);
       if(route.length>100) route.pop();
     }
   }
@@ -524,16 +534,14 @@
   const desktopDelay=[155,197,246,296,339];
   // Pick a loose formation once per stop, keeping each hover stable.
   // Adjacent members occupy opposite bands so their faces stay clear.
-  let previousCenter=0, previousSide=1, lastStop;
-  function newDesktopRest(p) {
-    if(lastStop && Math.hypot(lastStop.x-p.x,lastStop.y-p.y)<6) return lastStop.rest;
-    lastStop=p;
+  let previousCenter=0, previousSide=1;
+  function newDesktopRest() {
     const shift=5+Math.random()*3;
     previousCenter=previousCenter>=29 ? 29-shift : 29+shift;
     if(Math.random()<.65) previousSide*=-1;
     return characters.map((_,j)=>{
       const band=(j%2?-1:1)*previousSide;
-      return previousCenter+band*(13.5+Math.random()*3);
+      return previousCenter+band*(10+Math.random()*3.5);
     });
   }
   function desktopTarget(i,now,margin) {
@@ -550,18 +558,13 @@
     const sx=rightRoom>=160 || rightRoom>=leftRoom ? 1 : -1;
     const gap=sx===1 ? rightGap : leftGap;
     const spacing=clamp((sx===1 ? rightRoom : leftRoom)/4,0,40);
-    // Keep one layout for this stop, including the staggered arrivals.
-    if(!p.rest && (start===route.length-1 || cutoff>=p.time+60)){
-      p.rest=newDesktopRest(p);
-    }
+    // Resolve the layout before the first departure, then share it along the path.
+    if(!p.rest) p.rest=newDesktopRest();
     const sy=p.y>viewportHeight-margin-106 ? -1 : 1;
     const x=p.x+sx*(gap+i*spacing);
-    // Ease into the loose arrangement only after the delayed path ends.
-    const t=start===route.length-1 ? 1 : clamp((cutoff-p.time-60)/240,0,1);
-    const offset=38+i*16;
     const edge=sy===1?p.y:viewportHeight-p.y;
-    const rest=p.rest ? p.rest[i]+Math.max(0,margin+4-edge-Math.min(...p.rest)) : offset;
-    const y=p.y+sy*(offset+(rest-offset)*t*t*(3-2*t))+Math.sin(now/350+characters[i].phase)*3;
+    const rest=p.rest[i]+Math.max(0,margin+4-edge-Math.min(...p.rest));
+    const y=p.y+sy*rest+Math.sin(now/350+characters[i].phase)*3;
     return {x:clamp(x,margin,viewportWidth-margin), y:clamp(y,margin,viewportHeight-margin)};
   }
   function flyDesktop(c,i,now,dt,margin) {
