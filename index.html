@@ -490,24 +490,32 @@
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     characters.forEach(c => { c.history = []; });
   }
-  function mobileTarget(now, c) {
-    if (padOn) return {
-      x:pointer.x + Math.cos(c.phase - .62)*66,
-      y:pointer.y + Math.sin(c.phase - .62)*66
-    };
-    // Keep the autonomous group above the countdown card, leaving its controls clear.
-    const card = document.querySelector('.card').getBoundingClientRect();
-    const ceiling = Math.max(45, Math.min(viewportHeight * .16, card.top - 42));
-    return {
-      x: viewportWidth * (.12 + c.phase / (Math.PI * 2) * .95) + Math.sin(now / 3500 + c.phase) * 8,
-      y: ceiling + Math.sin(now / 2500 + c.phase) * 18
-    };
+  // Distribute followers by distance along the latest cursor path.
+  const route=[];
+  function recordRoute() {
+    const head=route[0];
+    if(!head || Math.hypot(head.x-pointer.x,head.y-pointer.y)>=1){
+      route.unshift({...pointer});
+      if(route.length>260) route.pop();
+    }
+  }
+  function mobileTarget(i) {
+    let remaining=52+i*Math.min(43,Math.max(30,(viewportWidth-136)/4));
+    let a=pointer;
+    for(const b of route) {
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+      if(len>=remaining) return {x:a.x+dx*remaining/len,y:a.y+dy*remaining/len};
+      remaining-=len;
+      a=b;
+    }
+    // Continue the initial row above the countdown until enough path is recorded.
+    return {x:a.x-remaining,y:a.y};
   }
   function activate(event) {
     if (event) { pointer.x = event.clientX; pointer.y = event.clientY; }
     if (!active) {
       characters.forEach((c, i) => {
-        const target = touchScreen.matches ? mobileTarget(performance.now(), c) :
+        const target = touchScreen.matches ? mobileTarget(i) :
           { x: pointer.x + 35 + i * 40, y: pointer.y + 38 + i * 16 };
         c.x = target.x; c.y = target.y; c.vx = c.vy = 0; c.history = [];
       });
@@ -577,6 +585,7 @@
     const progress = held ? spinProgress() : 0;
     orbitAngle += held ? dt * (2.8 + 8.4 * progress) : 0;
     const scattering = !held && now < scatterUntil;
+    if(touchScreen.matches) recordRoute();
     const shortSide = Math.min(viewportWidth, viewportHeight);
     const startRadius = Math.min(88, shortSide * .19);
     const maxRadius = Math.min(176, shortSide * .28);
@@ -597,7 +606,7 @@
         targetX = pointer.x + ex * Math.cos(plane) - ey * Math.sin(plane) + Math.sin(angle * 2.3) * 5;
         targetY = pointer.y + ex * Math.sin(plane) + ey * Math.cos(plane) + Math.cos(angle * 1.7) * 5;
       } else if (touchScreen.matches) {
-        const target = mobileTarget(now, c);
+        const target = mobileTarget(i);
         targetX = target.x; targetY = target.y;
       } else {
         const leader = i === 0 ? pointer : characters[i - 1];
@@ -608,9 +617,9 @@
       targetY = clamp(targetY, margin, viewportHeight - margin);
       if (scattering) {
         const drag = Math.exp(-2.6 * dt); c.vx *= drag; c.vy *= drag;
-      } else if (held) {
+      } else if (held || touchScreen.matches) {
         // A faster response keeps the ellipses open at high angular speeds.
-        const follow = 1 - Math.exp(-22 * dt);
+        const follow = 1 - Math.exp(-(held ? 22 : 17) * dt);
         c.vx = (targetX - c.x) * follow / dt;
         c.vy = (targetY - c.y) * follow / dt;
       } else {
@@ -674,7 +683,6 @@
   reducedMotion.addEventListener('change', () => { reset(); if (touchScreen.matches) activate(); });
   touchScreen.addEventListener('change', () => { reset(); if (touchScreen.matches) activate(); });
   resize();
-  if (touchScreen.matches) activate();
   const surface=document.getElementById('cursorSurface');
   const cursor=document.getElementById('padCursor');
   let finger=null, holdTimer, pulseTimer;
@@ -697,7 +705,8 @@
     padOn=on;
     surface.hidden=cursor.hidden=!on;
     if(on){
-      pointer.x=innerWidth/2;pointer.y=innerHeight*.15;
+      pointer.x=innerWidth-52;pointer.y=Math.max(32,Math.min(innerHeight*.13,document.querySelector(".card").getBoundingClientRect().top-76));
+      route.length=0;
       showCursor();
     }
   }
@@ -718,15 +727,15 @@
     try { button=document.elementFromPoint(pointer.x,pointer.y)?.closest('button,a[href]'); }
     finally { surface.style.pointerEvents=''; }
     if(button && !button.disabled) button.click();
-    else if(!reducedMotion.matches){
-      held=true;heldSeconds=0;release();
-    }
+
   }
   surface.addEventListener('pointerdown',e=>{
     if(!padOn || !e.isPrimary || finger || e.button!==0) return;
     e.preventDefault();
     surface.setPointerCapture(e.pointerId);
-    finger={id:e.pointerId,x:e.clientX,y:e.clientY,travel:0,time:e.timeStamp,start:performance.now()};
+    pointer.x=e.clientX; pointer.y=e.clientY;
+    showCursor();
+    finger={id:e.pointerId,x:e.clientX,y:e.clientY,travel:0,start:performance.now()};
     armSpin();
   });
   function moveFinger(e){
@@ -734,20 +743,16 @@
     const dx=e.clientX-finger.x,dy=e.clientY-finger.y;
     const distance=Math.hypot(dx,dy);
     if(!distance) return;
-    const dt=clamp((e.timeStamp-finger.time)||16,4,40);
-    finger.time=e.timeStamp;
     finger.travel+=distance;
-    finger.x=e.clientX;finger.y=e.clientY;
-    // Keep tiny adjustments precise and let a fast swipe cross the whole display.
-    const gain=1.25+2.55*Math.min(1,distance/dt/1.15);
-    pointer.x+=dx*gain;pointer.y+=dy*gain;
+    finger.x=pointer.x=e.clientX;
+    finger.y=pointer.y=e.clientY;
     showCursor();
     if(!held && finger.travel>=5) armSpin();
   }
   surface.addEventListener('pointermove',moveFinger,{passive:true});
   surface.addEventListener('pointerup',e=>{
     if(!finger || finger.id!==e.pointerId) return;
-    if(e.pointerType==='touch') moveFinger(e);
+    moveFinger(e);
     clearTimeout(holdTimer);
     const click=finger.travel<6 && performance.now()-finger.start<420;
     finger=null;
@@ -766,6 +771,7 @@
   touchScreen.addEventListener('change',()=>setPad(touchScreen.matches));
   setPad(touchScreen.matches);
 
+  if (touchScreen.matches) activate();
 })();
 
 </script>
