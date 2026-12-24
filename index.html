@@ -562,7 +562,7 @@
   }
   function desktopSlot(p,margin) {
     // Center the five slots on the visible stick, offset from its hotspot.
-    const cx=p.x+23;
+    const cx=p.x+27;
     const side=margin+26;
     const radius=side+42;
     const left=clamp(cx-radius,margin,viewportWidth-margin-2*radius);
@@ -573,15 +573,10 @@
     if(!p.rest) p.rest=newDesktopRest();
     const x=left+[0,42,42+side,42+2*side,84+2*side][i];
     const bob=Math.sin(now/350+characters[i].phase)*3;
-    let y=p.y+42+p.rest[i]-29;
-    if(Math.abs(x-p.x-23)<side-.01){
-      // Keep the middle member clear of the cursor and grip.
-      const lift=(i%2)*22;
-      y=p.y>=margin*2+32 ? p.y-margin-7-lift : p.y+82+margin+4+lift;
-    } else if(p.y>viewportHeight-margin-66) {
-      y=p.y-34+p.rest[i]-29;
-    }
-    return {x:clamp(x,margin,viewportWidth-margin),y:clamp(y+ bob,margin,viewportHeight-margin)};
+    // Anchor to the grip and shift the entire group up at the lower edge.
+    const centerY=Math.min(p.y+60,viewportHeight-margin-4-Math.max(...p.rest)+29);
+    const y=centerY+p.rest[i]-29+bob;
+    return {x:clamp(x,margin,viewportWidth-margin),y:clamp(y,margin,viewportHeight-margin)};
   }
   function flyDesktop(c,i,now,dt,margin) {
     const target=desktopTarget(i,now,margin,flightSlots[i]);
