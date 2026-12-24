@@ -531,9 +531,6 @@
     if(!head || Math.hypot(head.x-pointer.x,head.y-pointer.y)>=1){
       const point={...pointer,time:now};
       if(!touchScreen.matches){
-        if(head && now-head.time>500) route.length=1;
-        point.rightward=head?.rightward||false;
-        if(head && Math.abs(point.x-head.x)>1) point.rightward=point.x>head.x;
         // Treat small cursor tremors as part of the same stop.
         const origin=head && (now-head.time>=90 ? head : head.origin);
         if(origin && Math.hypot(origin.x-point.x,origin.y-point.y)<6){
@@ -560,66 +557,21 @@
       return previousCenter+band*(10+Math.random()*3.5);
     });
   }
-  // Replay one path in member order. Maintain spatial separation on slow curves.
+  // Sort the delayed destinations, never the members. The leading member
+  // gets the newest sample even when the cursor changes direction.
   const flightSlots=[];
+  let keepSpacing=false;
   function planDesktop(now,margin) {
-    const head=route[0];
-    if(now-head.time>=desktopDelay[4]+130){
-      flightSlots.length=5;
-      flightSlots.fill(desktopSlot(head,margin));
-      return;
+    for(let rank=0;rank<5;rank++){
+      const cutoff=now-desktopDelay[rank];
+      let start=0;
+      while(start<route.length-1 && route[start].time>cutoff) start++;
+      const p=route[start]||pointer;
+      flightSlots[rank]=desktopSlot(p,margin);
     }
-    const cutoff=now-desktopDelay[0];
-    let lead=0;
-    while(lead<route.length-1 && route[lead].time>cutoff) lead++;
-    let k=lead, distance=0;
-    for(let i=0;i<5;i++){
-      const due=now-desktopDelay[i];
-      const gap=i*46;
-      while(k<route.length-1 && (route[k].time>due || distance<gap)){
-        const p=route[k],q=route[++k];
-        distance+=Math.hypot(p.x-q.x,p.y-q.y);
-      }
-      const p=route[k],q=route[k-1];
-      if(p.time<due-500 && due<head.time && k===route.length-1){
-        flightSlots[i]=desktopSlot(p,margin);
-        continue;
-      }
-      let x=p.x,y=p.y;
-      if(q && p.time<=due && distance>=gap && q.time-p.time<90){
-        const step=Math.hypot(q.x-x,q.y-y);
-        const t=clamp(Math.min((distance-gap)/(step||1),(due-p.time)/(q.time-p.time||1)),0,1);
-        x+=(q.x-x)*t;y+=(q.y-y)*t;
-      }
-      const slot=desktopSlot(p,margin);
-      const age=due-head.time;
-      if(route.length===1){
-        flightSlots[i]=slot;
-      }else if(age>=0){
-        const home=desktopSlot(head,margin);
-        const t=clamp(age/130,0,1);
-        const blend=t*t*(3-2*t);
-        const from=flightSlots[i];
-        if(!head.land) head.land=[];
-        if(!head.land[i]) head.land[i]=from?.path||{x:head.x,y:head.y};
-        home.path=head.land[i];
-        home.weight=from && head.time-route[1].time<90 ? 1-blend : 0;
-        flightSlots[i]=home;
-      }else{
-        slot.path={x,y};
-        slot.weight=k===route.length-1?0:1;
-        // Let the leader pass the resting row before the rear members join.
-        const origin=route[route.length-1];
-        if(slot.weight && route.length<100 && p.time-route[route.length-2].time<700){
-          const home=desktopTarget(i,now,margin,desktopSlot(origin,margin));
-          if((x+27-home.x)*(x-origin.x)<0 && Math.abs(y-origin.y)<40){
-            flightSlots[i]=desktopSlot(origin,margin);
-            continue;
-          }
-        }
-        flightSlots[i]=slot;
-      }
-    }
+    flightSlots.sort((a,b)=>a.left-b.left);
+    // Wait for the scattered members to regroup before enforcing spacing.
+    keepSpacing=characters.every((c,i)=>!i || c.x-characters[i-1].x>=35.9);
   }
   function desktopSlot(p,margin) {
     // Center the five slots on the visible stick, offset from its hotspot.
@@ -627,25 +579,29 @@
     const side=margin+26;
     const radius=side+42;
     const left=clamp(cx-radius,margin,viewportWidth-margin-2*radius);
-    return {p,left,side};
+    return {p,left,spacing:40,side};
   }
   function desktopTarget(i,now,margin,slot=desktopSlot(route[0]||pointer,margin)) {
     const {p,left,side}=slot;
     if(!p.rest) p.rest=newDesktopRest();
-    const j=p.rightward ? 4-i : i;
-    const x=left+[0,42,42+side,42+2*side,84+2*side][j];
+    const x=left+[0,42,42+side,42+2*side,84+2*side][i];
     const bob=Math.sin(now/350+characters[i].phase)*3;
     // Anchor to the grip and shift the entire group up at the lower edge.
     const centerY=Math.min(p.y+60,viewportHeight-margin-4-Math.max(...p.rest)+29);
     const y=centerY+p.rest[i]-29+bob;
-    const w=slot.weight||0;
-    return {x:clamp(x+((slot.path?.x??p.x)+27-x)*w,margin,viewportWidth-margin),
-            y:clamp(y+((slot.path?.y??p.y)+60-y)*w,margin,viewportHeight-margin)};
+    return {x:clamp(x,margin,viewportWidth-margin),y:clamp(y,margin,viewportHeight-margin)};
   }
   function flyDesktop(c,i,now,dt,margin) {
     const target=desktopTarget(i,now,margin,flightSlots[i]);
     c.aimX=target.x;
     spring(c,target.x,target.y,dt,17,.72);
+    // Limit spring overshoot without disturbing the orbit or scatter.
+    if(!keepSpacing) return;
+    const gap=Math.min(36,flightSlots[i].spacing);
+    const low=i ? characters[i-1].x+gap : margin;
+    const high=viewportWidth-margin-(4-i)*gap;
+    if(c.x<low && c.vx<0) c.vx=0;
+    c.x=clamp(c.x,Math.min(low,high),high);
   }
 
   // Only turn after real travel toward a new target, never on spring rebound.
@@ -698,7 +654,7 @@
       layer.style?.setProperty('--stick-y',pointer.y+'px');
     }
     if (!active) {
-      flightSlots.length=0; route.length=0; recordRoute(performance.now());
+      route.length=0; recordRoute(performance.now());
       characters.forEach((c, i) => {
         const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,c.el.offsetWidth/2+4);
         c.lastFlight=-Infinity; c.reverseDistance=0;
