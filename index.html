@@ -467,7 +467,7 @@
     const points = [{ x: c.x, y: c.y }, ...c.history];
     let length = 0;
     for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i-1].x, points[i].y - points[i-1].y);
-    // A short luminous ribbon remains visible while hovering; flight stretches it.
+    // Keep the ribbon visible through tight turns in flight.
     const minLength = speed > 65 ? 105 : 65;
     const end = points[points.length - 1];
     if (length < minLength) {
@@ -559,7 +559,8 @@
       if (Math.abs(c.vx) > 15) c.facing = c.vx < 0 ? -1 : 1;
       const tilt = clamp(c.vy * .025, -15, 15) * c.facing;
       c.el.style.transform = `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) rotate(${tilt}deg) scaleX(${c.facing})`;
-      trail(c, now, size, speed);
+      if (mode === 'flying') trail(c, now, size, speed);
+      else c.history.length = 0;
     });
     frame = requestAnimationFrame(animate);
   }
