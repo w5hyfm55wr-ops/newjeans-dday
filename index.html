@@ -542,12 +542,26 @@
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
     const p=route[start] || pointer;
-    // A compact group of three and two beside the lightstick.
-    const [x,y]=[[54,14],[93,8],[129,21],[70,51],[110,53]][i];
-    const side=p.x+151>viewportWidth ? -1 : 1;
-    const above=p.y>viewportHeight-80;
-    const baseX=clamp(p.x,side<0?156:0,side>0?viewportWidth-156:viewportWidth);
-    return {x:baseX+side*x,y:clamp(p.y,20,viewportHeight-20)+(above?-y:y)};
+    // The cursor tip stays at the touch point. Center the group on the actual grip.
+    const cx=p.x+(p.x>viewportWidth-41 ? -24.5 : 23.5);
+    const cy=p.y+(p.y>viewportHeight-72 ? -41 : 40);
+    const sx=cx<viewportWidth/2 ? 1 : -1;
+    const sy=cy<viewportHeight/2 ? 1 : -1;
+    const edgeX=Math.min(cx,viewportWidth-cx)<78;
+    const edgeY=Math.min(cy,viewportHeight-cy)<89;
+    let [dx,dy]=[[0,-56],[-47,-15],[47,-15],[-34,39],[34,39]][i];
+    if(edgeX && edgeY){
+      [dx,dy]=[[0,59],[45,8],[42,57],[88,22],[83,68]][i];
+      dx*=sx;dy*=sy;
+    }else if(edgeX){
+      [dx,dy]=[[0,-57],[42,-29],[64,12],[41,54],[0,64]][i];
+      dx*=sx;
+    }else if(edgeY){
+      [dx,dy]=[[0,63],[-46,0],[46,0],[-43,47],[43,47]][i];
+      dy*=sy;
+    }
+    const bob=3.25*Math.sin((Number.isFinite(now)?now:0)/400+characters[i].phase);
+    return {x:cx+dx,y:cy+dy+bob};
   }
   function flyMobile(c,i,now,dt,margin) {
     const target=mobileTarget(i,now);
@@ -758,7 +772,7 @@
     padOn=on;
     surface.hidden=cursor.hidden=!on;
     if(on){
-      pointer.x=Math.max(22,(innerWidth-140)/2);pointer.y=Math.max(32,Math.min(innerHeight*.13,document.querySelector(".card").getBoundingClientRect().top-76));
+      pointer.x=innerWidth/2-23.5;pointer.y=Math.max(51,Math.min(innerHeight*.13-40,document.querySelector(".card").getBoundingClientRect().top-110));
       route.length=0;
       showCursor();
     }
