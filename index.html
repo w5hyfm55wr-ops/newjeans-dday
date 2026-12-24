@@ -511,19 +511,6 @@
     c.x+=a*dx+b*c.vx; c.y+=a*dy+b*c.vy;
     c.vx=vx;c.vy=vy;
   }
-  function desktopTarget(i,now,margin) {
-    // All five respond to the latest mouse event, with independent springs.
-    const sx=pointer.x>viewportWidth-margin-195 ? -1 : 1;
-    const sy=pointer.y>viewportHeight-margin-106 ? -1 : 1;
-    const x=pointer.x+sx*(35+i*40);
-    const y=pointer.y+sy*(38+i*16)+Math.sin(now/350+characters[i].phase)*3;
-    return {x:clamp(x,margin,viewportWidth-margin), y:clamp(y,margin,viewportHeight-margin)};
-  }
-  function flyDesktop(c,i,now,dt,margin) {
-    const target=desktopTarget(i,now,margin);
-    spring(c,target.x,target.y,dt,48/(1+i*.38),.72);
-  }
-
   // Replay the cursor position with a separate takeoff delay for each member.
   const route=[];
   function recordRoute(now) {
@@ -533,8 +520,25 @@
       if(route.length>100) route.pop();
     }
   }
+  function desktopTarget(i,now,margin) {
+    // Replay the path without delaying the cursor itself or the orbit controls.
+    const cutoff=now-115-i*36;
+    let start=0;
+    while(start<route.length-1 && route[start].time>cutoff) start++;
+    const p=route[start] || pointer;
+    const sx=p.x>viewportWidth-margin-195 ? -1 : 1;
+    const sy=p.y>viewportHeight-margin-106 ? -1 : 1;
+    const x=p.x+sx*(35+i*40);
+    const y=p.y+sy*(38+i*16)+Math.sin(now/350+characters[i].phase)*3;
+    return {x:clamp(x,margin,viewportWidth-margin), y:clamp(y,margin,viewportHeight-margin)};
+  }
+  function flyDesktop(c,i,now,dt,margin) {
+    const target=desktopTarget(i,now,margin);
+    spring(c,target.x,target.y,dt,17-i*.65,.72);
+  }
+
   function mobileTarget(i,now=Infinity) {
-    const cutoff=now-80-i*56;
+    const cutoff=now-145-i*48;
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
     const p=route[start] || pointer;
@@ -549,12 +553,13 @@
     const target=mobileTarget(i,now);
     const x=clamp(target.x,margin,viewportWidth-margin);
     const y=clamp(target.y,margin,viewportHeight-margin);
-    spring(c,x,y,dt,17.5,.73);
+    spring(c,x,y,dt,13.5,.72);
   }
 
   function activate(event) {
     if (event) { pointer.x = event.clientX; pointer.y = event.clientY; }
     if (!active) {
+      route.length=0; recordRoute(performance.now());
       characters.forEach((c, i) => {
         const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,33);
         c.x = target.x; c.y = target.y; c.vx = c.vy = 0; c.history = [];
@@ -647,7 +652,7 @@
     const progress = held ? spinProgress() : 0;
 
     const scattering = !held && now < scatterUntil;
-    if(touchScreen.matches) recordRoute(now);
+    recordRoute(now);
     const shortSide = Math.min(viewportWidth, viewportHeight);
     const startRadius = Math.min(88, shortSide * .19);
     const maxRadius = Math.min(176, shortSide * .28);
