@@ -221,6 +221,40 @@
   #trackpad:not([hidden]){width:32vw;left:auto;right:8px;transform:none}
   body.pad-active .card{transform:translateX(-12vw) scale(.72)}
 }
+/* Mask only the free ends of the hair, anchored where they meet the head. */
+.character-follower[data-state="flying"] {
+  clip-path:none;
+  background-image:none !important;
+}
+.character-follower[data-state="flying"]::before,
+.character-follower[data-state="flying"]::after {
+  content:"";position:absolute;inset:0;background-image:var(--atlas);
+  background-size:800% 500%;background-position:inherit;background-repeat:no-repeat;
+}
+.character-follower[data-state="flying"]::before {clip-path:var(--body)}
+.character-follower[data-state="flying"]::after {
+  clip-path:var(--hair);transform-origin:var(--root);
+  animation:hairWave .64s ease-in-out infinite alternate;
+  animation-delay:var(--delay)
+}
+.character-follower:nth-of-type(1){
+  --body:inset(0 0 0 34%);--hair:inset(0 65% 0 0);--root:35% 47%;--delay:-.2s
+}
+.character-follower:nth-of-type(2){
+  --body:inset(0 0 0 32%);--hair:inset(0 67% 0 0);--root:33% 37%;--delay:-.5s
+}
+.character-follower:nth-of-type(3){
+  --body:polygon(0 0,31% 0,31% 21%,46% 26%,54% 19%,54% 0,100% 0,100% 100%,0 100%);
+  --hair:polygon(31% 0,54% 0,54% 20%,46% 27%,31% 22%);--root:46% 25%;--delay:-.8s
+}
+.character-follower:nth-of-type(4){
+  --body:polygon(33% 0,33% 72%,0 72%,0 100%,100% 100%,100% 0);--hair:inset(0 66% 28% 0);--root:34% 53%;--delay:-.35s
+}
+.character-follower:nth-of-type(5){
+  --body:polygon(32% 0,32% 51%,0 51%,0 100%,100% 100%,100% 0);
+  --hair:inset(0 67% 49% 0);--root:33% 39%;--delay:-.1s
+}
+@keyframes hairWave{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
 </style>
 </head>
 <body>
@@ -441,6 +475,7 @@
     const el = document.createElement('div');
     el.className = 'character-follower';
     el.style.backgroundImage = `url("${atlasURL}")`;
+    el.style.setProperty("--atlas", el.style.backgroundImage);
     layer.appendChild(el);
     return { el, color, x: pointer.x, y: pointer.y, vx: 0, vy: 0,
       phase: i * Math.PI * 2 / colors.length, history: [], heading: -Math.PI / 2,
@@ -603,12 +638,11 @@
       const mode = held || scattering || speed > (c.mode === 'flying' ? 30 : 65) ? 'flying' : 'idle';
       if (mode !== c.mode) { c.mode = mode; c.modeSince = now; }
       const elapsed = now - c.modeSince + i * 95;
-      const column = mode === 'flying' ? 4 + Math.floor(elapsed / 110) % 4 : idleFrames[Math.floor(elapsed / 180) % idleFrames.length];
+      const column = mode === 'flying' ? (i === 4 ? 7 : 6) : idleFrames[Math.floor(elapsed / 180) % idleFrames.length];
       c.el.dataset.state = mode; c.el.dataset.frame = String(column);
       c.el.style.backgroundPosition = `${column / 7 * 100}% ${i / 4 * 100}%`;
       if (Math.abs(c.vx) > 15) c.facing = c.vx < 0 ? -1 : 1;
-      const tilt = clamp(c.vy * .025, -15, 15) * c.facing;
-      c.el.style.transform = `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) rotate(${tilt}deg) scaleX(${c.facing})`;
+      c.el.style.transform = `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) scaleX(${c.facing})`;
       if (mode === 'flying') trail(c, now, size, speed);
       else c.history.length = 0;
     });
