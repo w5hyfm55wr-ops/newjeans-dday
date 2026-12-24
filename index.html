@@ -521,7 +521,7 @@
     }
   }
   // Pick a loose formation once per stop, keeping each hover stable.
-  const desktopHeights=[42,-5,62,9,52];
+  const desktopHeights=[40,2,56,14,51];
   let restX=NaN,restY=NaN;
   const restJitter=desktopHeights.map(()=>0);
   function desktopTarget(i,now,margin) {
@@ -540,7 +540,7 @@
     const spacing=clamp((sx===1 ? rightRoom : leftRoom)/4,0,40);
     if(i===0 && p===route[0] && (!Number.isFinite(restX) || Math.hypot(p.x-restX,p.y-restY)>24)){
       restX=p.x;restY=p.y;
-      for(let j=0;j<5;j++) restJitter[j]=Math.random()*10-5;
+      for(let j=0;j<5;j++) restJitter[j]=Math.random()*8-4;
     }
     const sy=p.y>viewportHeight-margin-106 ? -1 : 1;
     const x=p.x+sx*(gap+i*spacing);
