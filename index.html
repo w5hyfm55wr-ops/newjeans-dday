@@ -490,32 +490,60 @@
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     characters.forEach(c => { c.history = []; });
   }
-  // Distribute followers by distance along the latest cursor path.
+  // Exact damped spring step. Each input mode owns its timing and targets.
+  function spring(c,x,y,dt,frequency,damping) {
+    const decay=frequency*damping;
+    const wave=Math.sqrt(frequency*frequency-decay*decay);
+    const fade=Math.exp(-decay*dt);
+    const sin=Math.sin(wave*dt)/wave, cos=Math.cos(wave*dt);
+    const dx=c.x-x,dy=c.y-y;
+    const a=fade*(cos+decay*sin)-1,b=fade*sin;
+    const k=-b*frequency*frequency,d=fade*(cos-decay*sin);
+    const vx=k*dx+d*c.vx,vy=k*dy+d*c.vy;
+    c.x+=a*dx+b*c.vx; c.y+=a*dy+b*c.vy;
+    c.vx=vx;c.vy=vy;
+  }
+  function flyDesktop(c,i,now,dt,margin) {
+    const leader=i===0 ? pointer : characters[i-1];
+    const x=leader.x+(i===0 ? 35 : 40);
+    const y=leader.y+(i===0 ? 38 : 16)+Math.sin(now/350+c.phase)*3;
+    spring(c,clamp(x,margin,viewportWidth-margin),
+      clamp(y,margin,viewportHeight-margin),dt,28,i===0 ? .72 : .84);
+  }
+
+  // Replay the cursor position with a separate takeoff delay for each member.
   const route=[];
   function recordRoute(now) {
     const head=route[0];
     if(!head || Math.hypot(head.x-pointer.x,head.y-pointer.y)>=1){
       route.unshift({...pointer,time:now});
-      if(route.length>260) route.pop();
+      if(route.length>100) route.pop();
     }
   }
   function mobileTarget(i,now=Infinity) {
-    let remaining=52+i*Math.min(43,Math.max(30,(viewportWidth-136)/4));
-    // Each member takes off a little later, even after a single long tap jump.
-    const cutoff=now-95-i*55;
+    const cutoff=now-80-i*56;
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
-    let a=route[start] || pointer;
-    for(let j=start+1;j<route.length;j++) {
-      const b=route[j];
-      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
-      if(len>=remaining) return {x:a.x+dx*remaining/len,y:a.y+dy*remaining/len};
-      remaining-=len;
-      a=b;
-    }
-    // Continue the initial row above the countdown until enough path is recorded.
-    return {x:a.x-remaining,y:a.y};
+    const p=route[start] || pointer;
+    const right=viewportWidth-28;
+    const down=p.y<viewportHeight-280 || p.y<viewportHeight/2;
+    const dir=down ? 1 : -1;
+    // Keep the tip fixed and swing the row vertically when the right edge is close.
+    const space=Math.max(0,right-p.x);
+    const dx=Math.min(42,Math.max(0,(space-63)/4));
+    const dy=Math.sqrt(Math.max(0,42*42-dx*dx));
+    const x=Math.min(right,p.x+63)+i*dx;
+    const yStart=p.y+dir*(26+68*clamp((61-space)/25,0,1));
+    const y=clamp(yStart,28+(down?0:4*dy),viewportHeight-28-(down?4*dy:0));
+    return {x,y:y+dir*i*dy};
   }
+  function flyMobile(c,i,now,dt,margin) {
+    const target=mobileTarget(i,now);
+    const x=clamp(target.x,margin,viewportWidth-margin);
+    const y=clamp(target.y,margin,viewportHeight-margin);
+    spring(c,x,y,dt,17.5,.73);
+  }
+
   function activate(event) {
     if (event) { pointer.x = event.clientX; pointer.y = event.clientY; }
     if (!active) {
@@ -619,16 +647,9 @@
         const ex = Math.cos(angle) * major, ey = Math.sin(angle) * minor;
         targetX = pointer.x + ex * Math.cos(plane) - ey * Math.sin(plane) + Math.sin(angle * 2.3) * 5;
         targetY = pointer.y + ex * Math.sin(plane) + ey * Math.cos(plane) + Math.cos(angle * 1.7) * 5;
-      } else if (touchScreen.matches) {
-        const target = mobileTarget(i,now);
-        targetX = target.x; targetY = target.y;
-      } else {
-        const leader = i === 0 ? pointer : characters[i - 1];
-        targetX = leader.x + (i === 0 ? 35 : 40);
-        targetY = leader.y + (i === 0 ? 38 : 16) + Math.sin(now / 350 + c.phase) * 3;
+        targetX = clamp(targetX, margin, viewportWidth - margin);
+        targetY = clamp(targetY, margin, viewportHeight - margin);
       }
-      targetX = clamp(targetX, margin, viewportWidth - margin);
-      targetY = clamp(targetY, margin, viewportHeight - margin);
       if (scattering) {
         const drag = Math.exp(-2.6 * dt); c.vx *= drag; c.vy *= drag;
       } else if (held) {
@@ -637,26 +658,11 @@
         c.vx = (targetX - c.x) * follow / dt;
         c.vy = (targetY - c.y) * follow / dt;
       } else if (touchScreen.matches) {
-        // Steer along a shallow arc. Limit thrust and coast into the final slot.
-        const dx=targetX-c.x, dy=targetY-c.y;
-        const distance=Math.hypot(dx,dy);
-        const turn=Math.min(1,distance/240) * (.24 + .04*Math.sin(c.phase));
-        const side=Math.tanh(dx/60);
-        const lift=Math.min(1,Math.max(0,(c.y-margin)/64));
-        const rate=14.5+.7*Math.cos(c.phase);
-        const ax=rate*rate*(dx+side*dy*turn*lift)-1.7*rate*c.vx;
-        const ay=rate*rate*(dy-Math.abs(dx)*turn*lift)-1.7*rate*c.vy;
-        const thrust=Math.min(1,12500/Math.max(1,Math.hypot(ax,ay)));
-        c.vx+=ax*dt*thrust; c.vy+=ay*dt*thrust;
-        const limit=Math.min(1,1550/Math.max(1,Math.hypot(c.vx,c.vy)));
-        c.vx*=limit; c.vy*=limit;
+        flyMobile(c,i,now,dt,margin);
       } else {
-        // Frame-rate independent pursuit; no mobile waypoints or spring backlog.
-        const follow = 1 - Math.exp(-(i === 0 ? 28 : 19) * dt);
-        c.vx = (targetX - c.x) * follow / dt;
-        c.vy = (targetY - c.y) * follow / dt;
+        flyDesktop(c,i,now,dt,margin);
       }
-      c.x += c.vx * dt; c.y += c.vy * dt;
+      if (held || scattering) { c.x += c.vx * dt; c.y += c.vy * dt; }
       const x = clamp(c.x, margin, viewportWidth - margin), y = clamp(c.y, margin, viewportHeight - margin);
       if (x !== c.x) c.vx *= -.4;
       if (y !== c.y) c.vy *= -.4;
@@ -736,7 +742,7 @@
     padOn=on;
     surface.hidden=cursor.hidden=!on;
     if(on){
-      pointer.x=innerWidth-52;pointer.y=Math.max(32,Math.min(innerHeight*.13,document.querySelector(".card").getBoundingClientRect().top-76));
+      pointer.x=Math.max(22,(innerWidth-231)/2);pointer.y=Math.max(32,Math.min(innerHeight*.13,document.querySelector(".card").getBoundingClientRect().top-76));
       route.length=0;
       showCursor();
     }
