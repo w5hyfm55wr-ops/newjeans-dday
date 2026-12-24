@@ -520,6 +520,44 @@
       if(route.length>100) route.pop();
     }
   }
+  // Followers replay the same flight path as the member immediately ahead.
+  const flightPath=[];
+  function followInOrder(c,i,now,dt,margin){
+    const mobile=touchScreen.matches;
+    const delay=mobile?185:155, spacing=mobile?58:46;
+
+    if(i===0){
+      const index=route.findIndex(p=>p.time<=now-delay);
+      const anchor=route[index], before=route[index+1];
+      const age=anchor ? now-delay-anchor.time : Infinity;
+      if(anchor && before && age<100 && Math.hypot(anchor.x-before.x,anchor.y-before.y)<40){
+        const home=mobile?mobileTarget(0,now):desktopTarget(0,now,margin);
+        const weight=clamp((age-25)/75,0,1);
+        const x=anchor.x+(home.x-anchor.x)*weight;
+        const y=anchor.y+(home.y-anchor.y)*weight;
+        spring(c,clamp(x,margin,viewportWidth-margin),clamp(y,margin,viewportHeight-margin),dt,mobile?13.5:17,.72);
+      } else if(mobile) flyMobile(c,i,now,dt,margin);
+      else flyDesktop(c,i,now,dt,margin);
+      const prev=flightPath[0];
+      const speed=Math.hypot(c.vx,c.vy);
+      const flying=speed>35 || (prev?.flying && speed>12);
+      flightPath.unshift({x:c.x,y:c.y,time:now,flying});
+      if(flightPath.length>200) flightPath.pop();
+      return;
+    }
+    const cutoff=now-spacing*i;
+    const k=flightPath.findIndex(p=>p.time<=cutoff);
+    const sample=flightPath[k];
+    if(sample?.flying && now-route[0].time<delay+spacing*i+340){
+      const next=flightPath[k-1]||sample;
+      const t=clamp((cutoff-sample.time)/(next.time-sample.time||1),0,1);
+      const x=sample.x+(next.x-sample.x)*t,y=sample.y+(next.y-sample.y)*t;
+      const blend=1-Math.exp(-32*dt);
+      c.vx=(x-c.x)*blend/dt; c.vy=(y-c.y)*blend/dt;
+      c.x+=c.vx*dt;c.y+=c.vy*dt;
+    } else if(mobile) flyMobile(c,i,now,dt,margin);
+    else flyDesktop(c,i,now,dt,margin);
+  }
   function desktopTarget(i,now,margin) {
     // Replay the path without delaying the cursor itself or the orbit controls.
     const cutoff=now-155-i*46;
@@ -580,7 +618,7 @@
   function activate(event) {
     if (event) { pointer.x = event.clientX; pointer.y = event.clientY; }
     if (!active) {
-      route.length=0; recordRoute(performance.now());
+      flightPath.length=0; route.length=0; recordRoute(performance.now());
       characters.forEach((c, i) => {
         const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,c.el.offsetWidth/2+4);
         c.x = target.x; c.y = target.y; c.vx = c.vy = 0; c.history = [];
@@ -674,6 +712,7 @@
 
     const scattering = !held && now < scatterUntil;
     recordRoute(now);
+    if(held || scattering) flightPath.length=0;
     const shortSide = Math.min(viewportWidth, viewportHeight);
     const startRadius = Math.min(88, shortSide * .19);
     const maxRadius = Math.min(176, shortSide * .28);
@@ -704,10 +743,8 @@
         const follow = 1 - Math.exp(-38 * dt);
         c.vx = (targetX - c.x) * follow / dt;
         c.vy = (targetY - c.y) * follow / dt;
-      } else if (touchScreen.matches) {
-        flyMobile(c,i,now,dt,margin);
       } else {
-        flyDesktop(c,i,now,dt,margin);
+        followInOrder(c,i,now,dt,margin);
       }
       if (held || scattering) { c.x += c.vx * dt; c.y += c.vy * dt; }
       const x = clamp(c.x, margin, viewportWidth - margin), y = clamp(c.y, margin, viewportHeight - margin);
