@@ -416,6 +416,8 @@
   let viewportWidth = innerWidth, viewportHeight = innerHeight;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  const spinProgress = () => 1 - Math.exp(-heldSeconds / 3);
+
   function resize() {
     viewportWidth = innerWidth;
     viewportHeight = innerHeight;
@@ -450,11 +452,17 @@
   function release(event) {
     if (!held || (event && event.pointerId !== pointerId)) return;
     held = false; pointerId = null;
-    scatterUntil = performance.now() + 550;
+    const progress = spinProgress();
+    scatterUntil = performance.now() + 360 + 340 * progress;
+    const launchSpeed = (390 + 1170 * progress) * Math.min(1, Math.max(.55, Math.min(viewportWidth, viewportHeight) / 720));
     characters.forEach(c => {
-      const angle = orbitAngle + c.phase;
-      c.vx = Math.cos(angle) * 600;
-      c.vy = Math.sin(angle) * 600;
+      // Carry some tangential momentum while always launching away from the pointer.
+      const dx = c.x - pointer.x, dy = c.y - pointer.y;
+      const radial = Math.hypot(dx, dy) > 3 ? Math.atan2(dy, dx) : c.phase;
+      const tangent = -Math.sin(radial) * c.vx + Math.cos(radial) * c.vy;
+      const angle = radial + Math.atan2(tangent * .55, launchSpeed) * progress;
+      c.vx = Math.cos(angle) * launchSpeed;
+      c.vy = Math.sin(angle) * launchSpeed;
     });
   }
   function trail(c, now, size, speed) {
@@ -499,7 +507,7 @@
     lastTime = now;
     if (held) heldSeconds += dt;
     // Synchronize orbit growth and acceleration without discontinuities in phase.
-    const progress = held ? 1 - Math.exp(-heldSeconds / 3) : 0;
+    const progress = held ? spinProgress() : 0;
     orbitAngle += held ? dt * (2.8 + 8.4 * progress) : 0;
     const scattering = !held && now < scatterUntil;
     const shortSide = Math.min(viewportWidth, viewportHeight);
