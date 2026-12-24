@@ -526,9 +526,16 @@
     let start=0;
     while(start<route.length-1 && route[start].time>cutoff) start++;
     const p=route[start] || pointer;
-    const sx=p.x>viewportWidth-margin-195 ? -1 : 1;
+    // The cursor extends 45px right of its hotspot. Keep 8px of clear space.
+    const half=margin-4;
+    const rightGap=45+8+half, leftGap=8+half;
+    const rightRoom=viewportWidth-margin-p.x-rightGap;
+    const leftRoom=p.x-margin-leftGap;
+    const sx=rightRoom>=160 || rightRoom>=leftRoom ? 1 : -1;
+    const gap=sx===1 ? rightGap : leftGap;
+    const spacing=clamp((sx===1 ? rightRoom : leftRoom)/4,0,40);
     const sy=p.y>viewportHeight-margin-106 ? -1 : 1;
-    const x=p.x+sx*(35+i*40);
+    const x=p.x+sx*(gap+i*spacing);
     const y=p.y+sy*(38+i*16)+Math.sin(now/350+characters[i].phase)*3;
     return {x:clamp(x,margin,viewportWidth-margin), y:clamp(y,margin,viewportHeight-margin)};
   }
@@ -575,7 +582,7 @@
     if (!active) {
       route.length=0; recordRoute(performance.now());
       characters.forEach((c, i) => {
-        const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,33);
+        const target = touchScreen.matches ? mobileTarget(i) : desktopTarget(i,0,c.el.offsetWidth/2+4);
         c.x = target.x; c.y = target.y; c.vx = c.vy = 0; c.history = [];
       });
       active = true;
